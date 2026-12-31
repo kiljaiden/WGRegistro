@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: |cffe0b84aWG|r Registro
+## Notes: Acompañante del registro de bandas WG Registro: graba el combat log en banda y guarda especializaciones, mascotas y dificultad.
+## Author: Don Arequipa - Líder de la Comunidad Wargames
+## Version: 1.1.0
+## SavedVariables: WGRegistroDB
+
+WGRegistro.lua

@@ -1,0 +1,15 @@
+{
+  "name": "wg-registro-pruebas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node prueba-lector.mjs && node prueba-web.mjs && node prueba-sql.mjs && node prueba-addon.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0",
+    "fake-indexeddb": "^6.0.0",
+    "@electric-sql/pglite": "^0.2.0",
+    "luaparse": "^0.3.1",
+    "fengari": "^0.1.4"
+  }
+}
