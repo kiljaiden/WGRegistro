@@ -139,8 +139,8 @@ svg.graf .cursor { stroke: #fff; stroke-opacity: .25; }
 .partes span { color: var(--suave); font-size: .78rem; }
 
 /* muertes */
-.muerte { border-left: 3px solid var(--rojo); background: var(--panel2); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
-.muerte .cab { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+div.muerte { border-left: 3px solid var(--rojo); background: var(--panel2); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+div.muerte .cab { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .recap { margin-top: 10px; font-size: .86rem; display: grid; gap: 2px; }
 .recap div { display: grid; grid-template-columns: 70px 1fr 110px; gap: 8px; padding: 2px 4px; border-radius: 4px; }
 .recap .d { color: #ff9a8a; } .recap .h { color: #8be39a; } .recap .ult { background: #3a1613; font-weight: 600; }

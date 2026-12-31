@@ -224,7 +224,7 @@ class AlmacenSupabase {
     const { peleas, parses } = await construirFilas(informe, meta, (c, m, v) => percs.get(c + '|' + m + '|' + v) ?? null, ev);
     const ruta = `${u.id}/${meta.id}.json.gz`;
     const blob = await comprimir(informe);
-    const up = await this.sb.storage.from('informes').upload(ruta, blob, { contentType: 'application/gzip', upsert: true });
+    const up = await this.sb.storage.from('informes').upload(ruta, new Blob([blob], { type: blob.type || 'application/gzip' }), { upsert: true });
     if (up.error) throw up.error;
     const fila = { ...filaInforme(informe, meta), autor: u.id, ruta, tamano: blob.size };
     let r = await this.sb.from('informes').insert(fila);
