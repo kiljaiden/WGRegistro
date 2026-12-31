@@ -47,6 +47,20 @@ export async function render(app, _p, ctx) {
     </div>
     <div id="vista-previa"></div>
   </div>
+  <h2 id="como">Cómo sacar tu WoWCombatLog</h2>
+  <div class="panel">
+    <h3>Con el addon (recomendado)</h3>
+    <ol>
+      <li><a class="btn prim peq" href="descargas/WGRegistro-3.3.5.zip" download>Descargar para 3.3.5</a>
+        <span class="vacio">Otras versiones: ${['2.4.3', '4.3.4', '5.4.8', '7.3.5'].map(v => `<a href="descargas/WGRegistro-${v}.zip" download>${v}</a>`).join(' · ')}</span></li>
+      <li>Descomprime el zip en <code>Interface\\AddOns</code>, dentro de la carpeta de tu WoW, y entra al juego.</li>
+      <li>Ve a tu banda: el addon empieza a grabar solo al entrar. Con <code>/wgr</code> ves si está grabando.</li>
+      <li>Al terminar, <b>cierra el juego</b> y sube aquí <code>Logs\\WoWCombatLog.txt</code>.</li>
+      <li>Opcional: en «Archivo del addon» elige <code>WTF\\Account\\TU_CUENTA\\SavedVariables\\WGRegistro.lua</code>. Así salen la especialización y la dificultad reales.</li>
+    </ol>
+    <h3>Sin el addon</h3>
+    <p>Escribe <code>/combatlog</code> en el chat antes de la banda y otra vez al terminar. El archivo queda en el mismo sitio: <code>Logs\\WoWCombatLog.txt</code>.</p>
+  </div>
   <h2>Lo nuevo de WG Registro</h2>
   <div class="rejilla r3" style="margin-bottom:22px">
     ${NOVEDADES.slice(0, 6).map(n => `<div class="tarjeta novedad"><div class="ico">${n.ico}</div><div><b>${esc(n.t)}</b><p>${esc(n.d)}</p></div></div>`).join('')}
