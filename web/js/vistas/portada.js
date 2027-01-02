@@ -79,8 +79,8 @@ export async function render(app, _p, ctx) {
       ${(ENCUENTRO[j.clave] || {}).sinMarca ? '<p class="jm-nota">La ganan los cañones: cuenta como jefe muerto, sin ranking de daño.</p>' : marca(num1.get(j.clave + '|dps'), 'DPS') + marca(num1.get(j.clave + '|hps'), 'HPS')}
       <div class="jm"><span>Récord</span>${rap ? `${rap.guild ? enlaceGuild(rap.guild, rap.reino) : '<em>sin guild</em>'}<a href="#/informe/${encodeURIComponent(rap.mejor.informe_id)}/${rap.mejor.pelea_id}">${tiempo(rap.mejor.duracion)}</a>` : '<em>sin marca</em>'}</div></article>`;
   }).join('') || '<p class="vacio">La lista de jefes de esta versión sale de los registros: sube el primero.</p>'}</section></section>
-  <div class="por-cols">
-    <div class="panel"><div class="cab"><h2>Carrera de guilds</h2><a href="${carrera}">Ver la carrera</a></div>
+  <div class="por-cols pares">
+    <div class="panel entero"><div class="cab"><h2>Carrera de guilds</h2><a href="${carrera}">Ver la carrera</a></div>
       ${tabla.length ? `<table class="tabla carrera"><tbody>${tabla.slice(0, 10).map(g => `<tr><td class="n pos">${g.rango}</td><td>${enlaceGuild(g.guild, g.reino)}<small>${esc(g.reino || '')}</small></td><td>${pastillas(g, jefes)}</td><td class="n"><b>${g.jefes.size}/${jefes.length}</b></td></tr>`).join('')}</tbody></table>` : '<p class="vacio">Ninguna guild tiene jefes muertos en este modo. La primera que suba su registro abre la carrera.</p>'}</div>
     <div class="panel"><h2>Mejores en daño</h2>${lista(dps, 'dps')}</div>
     <div class="panel"><h2>Mejores en sanación</h2>${lista(hps, 'hps')}</div>
@@ -89,9 +89,9 @@ export async function render(app, _p, ctx) {
     ${mejoresRp.length ? `<ol class="top">${mejoresRp.map((x, i) => { const r = rangoDe(RANGOS_RP, x.rp); return `<li><b>${i + 1}</b><span class="con-b">${blason(r, 26)}<span>${nombreJugador(x)} <small style="color:${r.color}">${esc(r.nombre)}</small></span></span>${insigniaRp(x.rp)}</li>`; }).join('')}</ol>` : '<p class="vacio">Aún nadie ha subido su RaiderPoints. <a href="#/subir?con=addons">Sube el tuyo</a>.</p>'}</section>
   <section class="banda-cdg"><div class="tit"><h2>Campañas de Guerra${T ? `, ${mesDe(T.temporada).toLowerCase()}` : ''}</h2><a href="#/campanas?v=clasificacion">Clasificación del mes</a></div>
     ${T ? `${barraBandos(cdg)}<div class="titulos-mes">${[['Cazador', cazador && cazador.bajas && nombreJugador(cazador), cazador && num(cazador.bajas) + ' bajas', cazador && cazador.faccion], ['Conquistador', conq && conq.capturas && nombreJugador(conq), conq && num(conq.capturas) + ' capturas', conq && conq.faccion], ['Guild', gc[0] && enlaceGuild(gc[0].guild, gc[0].reino), gc[0] && num(gc[0].puntos) + ' puntos', gc[0] && gc[0].faccion]].map(([t, n, x, f]) => `<div class="titulo-mes ${n ? f : ''}"><small class="rot">${t}</small><b>${n || 'Vacante'}</b><span>${n ? x : 'nadie ha puntuado aún'}</span></div>`).join('')}</div>` : '<p class="vacio">Aún no hay datos de ninguna campaña. <a href="#/subir?con=addons">Sube la tuya</a>.</p>'}</section>
-  <div class="por-cols dos">
+  <div class="por-cols pares">
+    <div class="panel entero"><div class="cab"><h2>Últimos registros</h2><a href="#/informes">Ver todos</a></div>${ultimos.length ? ultimos.slice(0, 7).map(filaInforme).join('') : '<p class="vacio">Todavía no hay registros. <a href="#/subir">Sube el primero</a>.</p>'}</div>
     <div class="panel"><div class="cab"><h2>Próximas bandas</h2><a href="#/calendario">Calendario</a></div>${salidas.filter(x => Date.parse(x.fecha) > Date.now() - 36e5).slice(0, 5).map(x => `<div class="anuncio-mini">${enlaceGuild(x.guild, x.reino)} <span>${esc(x.banda)} ${x.tam} ${esc(x.dificultad)}</span><small>${fecha(Date.parse(x.fecha))}</small></div>`).join('') || '<p class="vacio">No hay bandas anunciadas. <a href="#/calendario">Pon la de tu guild</a>.</p>'}</div>
-    <div class="panel"><div class="cab"><h2>Últimos registros</h2><a href="#/informes">Ver todos</a></div>${ultimos.length ? ultimos.slice(0, 7).map(filaInforme).join('') : '<p class="vacio">Todavía no hay registros. <a href="#/subir">Sube el primero</a>.</p>'}</div>
     <div class="panel"><div class="cab"><h2>Guilds que buscan gente</h2><a href="#/reclutamiento">Ver anuncios</a></div>
       ${anuncios.length ? anuncios.slice(0, 4).map(a => `<div class="anuncio-mini">${enlaceGuild(a.guild, a.reino)} <span>${esc(a.objetivo)}</span><small>${hace(Date.parse(a.actualizado))}</small></div>`).join('') : '<p class="vacio">No hay anuncios. <a href="#/reclutamiento">Publica el de tu guild</a>.</p>'}</div>
   </div>`;
