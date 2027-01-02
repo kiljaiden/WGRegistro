@@ -6,6 +6,7 @@ import { razaDeHechizo, razaValida } from './razas.js';
 import { encuentroPorNpc, npcsDeExp, nombreJefe, ENCUENTRO, INSTANCIAS, DIFICULTADES } from './jefes.js';
 import { crearVotos, votar, resolverClase, ROL_SPEC, PUEDE_SANAR, SPEC_ID, POCIONES, HECHIZOS_DUENO_MASCOTA } from './clases.js';
 import { EVITABLES_BASE } from './evitables.js';
+import { FRASCOS, duraConsumible } from './fallos.js';
 import { deducirModo, modoDeHechizo } from './dificultad335.js';
 import { crearGrabador, K, M, T, sirveEscudo, escudoDeSanador } from './eventos.js';
 
@@ -159,9 +160,9 @@ export function crearLector(opc = {}) {
   function aurasPuestas(t) {
     const l = [];
     for (const m of auras.values()) for (const [k, a] of m) {
-      const edad = t - a.t, dura = duraAura.get(a.id);
+      const edad = t - a.t, fija = duraConsumible(a.id, a.nombre), dura = fija || duraAura.get(a.id);
       // si ya duró más de lo que dura, se perdió su final (el jugador estaba lejos)
-      if (edad < 0 || edad > 3700000 || (dura && edad > dura * 1.1 + 2000)) m.delete(k); else l.push(a);
+      if (edad < 0 || edad > (fija || 3700000) || (dura && edad > dura * 1.1 + 2000)) m.delete(k); else l.push(a);
     }
     return l;
   }
@@ -427,7 +428,7 @@ export function crearLector(opc = {}) {
     const aura = ev.startsWith('SPELL_AURA_');
     const perj = aura && c[s] === 'DEBUFF';
     if (aura && dJ && (ev === 'SPELL_AURA_APPLIED' || ev === 'SPELL_AURA_REMOVED' || ev === 'SPELL_AURA_REFRESH')) seguirAura(t, ev, sG, sN, sF, dG, dN, dF, spellId, spellName, escuela, perj);
-    if (ev === 'UNIT_DIED') { const m = auras.get(dG); if (m && !(pelea && t - (pelea.fd.get(dG) || -1e9) < 2000)) m.clear(); }
+    if (ev === 'UNIT_DIED') { const m = auras.get(dG); if (m && !(pelea && t - (pelea.fd.get(dG) || -1e9) < 2000)) for (const [k, a] of m) if (!FRASCOS.has(a.id)) m.delete(k); } // los frascos no se pierden al morir
 
     // votos de clase
     if (sJ && spellId > 1 && (ev === 'SPELL_CAST_SUCCESS' || ev === 'SPELL_DAMAGE' || ev === 'SPELL_HEAL' || ev === 'SPELL_AURA_APPLIED' || ev === 'SPELL_CAST_START' || ev === 'SPELL_PERIODIC_DAMAGE' || ev === 'SPELL_PERIODIC_HEAL')) {

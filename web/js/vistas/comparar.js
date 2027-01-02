@@ -4,6 +4,7 @@ import { grafLineas } from '../graficas.js';
 import { colorClase } from '../nucleo/clases.js';
 import { calcularNota } from '../nucleo/nota.js';
 import { cargarInforme, evitables } from './informe.js';
+import { consejos } from '../nucleo/consejos.js';
 
 const PASO = 5;
 
@@ -38,7 +39,9 @@ export async function render(app, _params, ctx) {
       // si no hay ranking: el mejor de su mismo rol en ese intento
       const val = (f) => A.f.rol === 'sanador' ? f.hps : f.dps;
       const otro = [...A.p.jugadores].filter(f => f.guid !== A.f.guid && f.rol === A.f.rol).sort((x, y) => val(y) - val(x))[0];
-      if (otro) { B = { ...A, f: otro }; origen = 'el mejor de su mismo rol en este intento (aún no hay ranking para su especialización)'; }
+      const igual = A.p.jugadores.filter(f => f.guid !== A.f.guid && f.clase === A.f.clase && f.spec === A.f.spec && val(f) > val(A.f)).sort((x, y) => val(y) - val(x))[0];
+      if (igual) { B = { ...A, f: igual }; origen = 'el mejor de tu especialización en este intento'; }
+      else if (otro) { B = { ...A, f: otro }; origen = 'el mejor de su mismo rol en este intento (aún no hay ranking para su especialización)'; }
     }
   }
   if (!B) { app.innerHTML = '<div class="panel"><p class="vacio">No hay con quién comparar todavía.</p></div>'; return; }
@@ -74,7 +77,8 @@ export async function render(app, _params, ctx) {
     <div class="tarjeta"><div class="t">Tú</div><div class="v">${nombreJugador(A.f, false)}</div><div class="s">${etiquetaSpec(A.f)} · ${esc(A.meta.guild || '')} · ${tiempo(A.p.duracion)}</div></div>
     <div class="tarjeta"><div class="t">Fantasma · ${esc(origen)}</div><div class="v">${nombreJugador(B.f, false)}</div><div class="s">${etiquetaSpec(B.f)} · ${esc(B.meta.guild || '')} · ${tiempo(B.p.duracion)}</div></div>
   </div>
-  <div class="panel" style="margin-top:18px"><h3>${sanador ? 'Sanación' : 'Daño'} acumulado</h3>
+  <div class="panel" id="cambiar" style="margin-top:18px"><h3>Qué puedes cambiar</h3><p class="vacio">Comparando las dos peleas…</p></div>
+  <div class="panel"><h3>${sanador ? 'Sanación' : 'Daño'} acumulado</h3>
     ${quiebre != null ? `<p>Te quedas más de un 10% atrás a partir de los <b>${tiempo(quiebre * 1000)}</b>.</p>` : '<p>Vas a la par o por delante durante todo el intento. 💪</p>'}
     <div id="g1"></div></div>
   <div class="panel"><h3>${sanador ? 'HPS' : 'DPS'} segundo a segundo</h3><div id="g2"></div></div>
@@ -107,4 +111,14 @@ export async function render(app, _params, ctx) {
     { nombre: A.f.nombre, color: colA, puntos: porSeg(A.f[campo]) },
     { nombre: B.f.nombre, color: colB, puntos: porSeg(B.f[campo]), discontinua: true },
   ]);
+  // lo que hay que cambiar sale de los eventos: se abren después, para no hacer esperar a la página
+  const caja = $('#cambiar'), poner = (h) => { if (caja.isConnected) caja.innerHTML = '<h3>Qué puedes cambiar</h3>' + h; };
+  if (A.f.clase !== B.f.clase || A.f.spec !== B.f.spec) return poner('<p class="vacio">Hace falta alguien de tu misma especialización para darte consejos. Saldrán en cuanto haya uno en el ranking.</p>');
+  const abrir = async (x) => x.p.ev && x.p.ev.t ? x.p.ev : (x.p.eventos || x.p.ev) ? ctx.db.obtenerEventos(x.meta, x.p.id) : null;
+  try {
+    const [ea, eb] = await Promise.all([abrir(A), abrir(B)]);
+    if (!ea || !eb) return poner('<p class="vacio">Una de las dos noches se subió antes de que la página guardara los detalles. Vuelve a subirla para ver los consejos.</p>');
+    const l = consejos({ p: A.p, ev: ea, f: A.f }, { p: B.p, ev: eb, f: B.f });
+    poner(l.length ? `<ul class="consejos">${l.map(x => `<li>${iconoHechizo(x.id, 32)}<div><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span></div></li>`).join('')}</ul><p class="pista">Comparado con ${esc(B.f.nombre)}. Si su pelea duró otra cosa o llevaba mejor equipo, parte de la diferencia viene de ahí.</p>` : '<p>Lo haces igual o mejor en todo lo que se puede medir. La diferencia es el equipo o la suerte.</p>');
+  } catch (e) { poner(`<p class="vacio">No se pudieron abrir los detalles: ${esc(e.message || String(e))}</p>`); }
 }

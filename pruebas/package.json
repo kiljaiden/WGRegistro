@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node prueba-lector.mjs && node prueba-eventos.mjs && node prueba-web.mjs && node prueba-supabase.mjs && node prueba-sql.mjs && node prueba-migracion.mjs && node prueba-addon.mjs"
+    "test": "node prueba-lector.mjs && node prueba-eventos.mjs && node prueba-fallos.mjs && node prueba-web.mjs && node prueba-supabase.mjs && node prueba-sql.mjs && node prueba-migracion.mjs && node prueba-addon.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

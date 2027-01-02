@@ -4,12 +4,14 @@ import { grafLineas } from '../graficas.js';
 import { colorClase } from '../nucleo/clases.js';
 import { K, M, T } from '../nucleo/eventos.js';
 import { FALLOS } from '../nucleo/lector.js';
+import { casilla, NADIE } from '../nucleo/iconos335.js';
 import { esEvitable } from '../nucleo/evitables.js';
 import { fasesDe } from '../nucleo/fases.js';
+import { fallosDe, preparacion } from '../nucleo/fallos.js';
 import { unirPeleas, cantidades, actividad, auras, lanzamientos, cortes, actoresDe, listar, duracionDe, juntar } from '../nucleo/analisis.js';
 
-const PESTANAS = [['resumen', 'Resumen'], ['dano', 'Daño hecho'], ['recibido', 'Daño recibido'], ['sanacion', 'Sanación'], ['beneficios', 'Beneficios'], ['perjuicios', 'Perjuicios'],
-  ['muertes', 'Muertes'], ['cortes', 'Interrupciones'], ['disipar', 'Disipaciones'], ['lanzar', 'Lanzamientos'], ['eventos', 'Eventos']];
+const PESTANAS = [['resumen', 'Resumen'], ['fallos', 'Fallos'], ['dano', 'Daño hecho'], ['recibido', 'Daño recibido'], ['sanacion', 'Sanación'], ['beneficios', 'Beneficios'], ['perjuicios', 'Perjuicios'],
+  ['muertes', 'Muertes'], ['preparacion', 'Preparación'], ['cortes', 'Interrupciones'], ['disipar', 'Disipaciones'], ['lanzar', 'Lanzamientos'], ['eventos', 'Eventos']];
 const GRUPOS = { todo: ['Todas las peleas', () => true], muertes: ['Jefes muertos', p => p.resultado === 'muerte'], wipes: ['Wipes', p => p.resultado !== 'muerte'] };
 export const esGrupo = (x) => x in GRUPOS || x.startsWith('jefe-');
 export const conEventos = (inf) => inf.peleas.length > 0 && inf.peleas.every(p => p.eventos || p.ev);
@@ -245,6 +247,49 @@ function vistaMuertes(X) {
   })) : '<p class="vacio">Nadie murió.</p>'}</div>`;
 }
 
+// ------------------------------------------------------------------ fallos
+const dibujo = (x) => x.tipo === 'npc' ? 72446 : x.h.find(i => casilla(i) !== NADIE) || x.h[0];
+function vistaFallos(X) {
+  const { e, U, f, una, url, quien, color } = X, dentro = (t) => f.t0 === null || (t >= f.t0 && t <= f.t1);
+  const reglas = new Map(), gente = new Map(), intentos = [];
+  for (const p of U.partes) {
+    const r = fallosDe(p.pelea, p.ev), de = new Map();
+    for (const x of r.reglas) for (const q of x.quienes) {
+      if (e.j && q.guid !== e.j) continue;
+      const mom = q.momentos.map(t => p.ini + t).filter(dentro); if (!mom.length) continue;
+      const k = p.pelea.clave + x.k; let R = reglas.get(k); if (!R) reglas.set(k, R = { ...x, jefe: p.pelea.nombre, clave: p.pelea.clave, veces: 0, dano: 0, letal: 0, q: new Map() });
+      const y = R.q.get(q.guid) || { guid: q.guid, veces: 0, dano: 0, letal: 0, mom: [] }; y.veces += mom.length; y.dano += q.dano; y.letal += q.letal; y.mom.push(...mom); R.q.set(q.guid, y);
+      R.veces += mom.length; R.dano += q.dano; R.letal += q.letal;
+      if (x.banda) continue;
+      const g = gente.get(q.guid) || { guid: q.guid, veces: 0, dano: 0, letal: 0, de: new Map() }; g.veces += mom.length; g.dano += q.dano; g.letal += q.letal; g.de.set(x.nombre, [(g.de.get(x.nombre) || [0])[0] + mom.length, dibujo(x)]); gente.set(q.guid, g);
+      de.set(q.guid, (de.get(q.guid) || 0) + mom.length);
+    }
+    intentos.push({ p: p.pelea, n: [...de.values()].reduce((a, b) => a + b, 0), de: [...de].sort((a, b) => b[1] - a[1]) });
+  }
+  const l = [...reglas.values()].sort((a, b) => b.letal - a.letal || !!b.grave - !!a.grave || b.veces - a.veces), G = [...gente.values()].sort((a, b) => b.letal - a.letal || b.veces - a.veces || b.dano - a.dano), max = Math.max(1, ...G.map(g => g.veces));
+  const veces = (n) => `${n} ${n === 1 ? 'vez' : 'veces'}`, muertos = (n) => n ? `<span class="chip wipe">${n} ${n === 1 ? 'muerte' : 'muertes'}</span>` : '';
+  const limpios = e.j ? [] : [...U.jug.values()].filter(j => !gente.has(j.guid));
+  X.c.innerHTML = !l.length ? `<div class="panel"><p class="vacio">${e.j ? 'Sin fallos: lo hizo limpio.' : 'No hay fallos conocidos en esta pelea.'}</p></div>` : `
+  <div class="fallos">${l.map(x => { const q = [...x.q.values()].sort((a, b) => b.letal - a.letal || b.veces - a.veces); return `<article class="panel fallo ${x.letal ? 'letal' : ''}"><header>${iconoHechizo(dibujo(x), 36)}<div><h3>${esc(x.nombre)}</h3><span class="vacio">${una ? '' : esc(x.jefe) + ' · '}${veces(x.veces)}${x.dano ? ` · ${corto(x.dano)} de daño` : ''}</span></div>${muertos(x.letal)}</header>
+    <p>${esc(x.consejo)}</p>${x.banda ? `<p class="vacio">Es de toda la banda, no cuenta para nadie. Le dio a ${q.length}.</p>` : `<div class="quienes">${q.slice(0, e.h === x.k + x.clave ? 99 : 8).map(y => `<a href="${url({ tab: 'eventos', j: '', o: y.guid, h: '', t: `${Math.max(0, y.mom[0] / 1000 - 5).toFixed(1)}-${(y.mom[0] / 1000 + 5).toFixed(1)}` })}" title="Ver qué pasó (${reloj(y.mom[0])})">${quien(y.guid)}<b>${y.veces}</b>${y.letal ? '<i title="Le costó la vida">✝</i>' : ''}</a>`).join('')}${q.length > 8 && e.h !== x.k + x.clave ? `<a href="${url({ h: x.k + x.clave })}">y ${q.length - 8} más</a>` : ''}</div>`}</article>`; }).join('')}</div>
+  <div class="panel"><h3>${e.j ? 'Sus fallos' : 'Por jugador'}</h3>${tabla([['Jugador'], ['Fallos', 'n'], ['', ''], ['Le costaron la vida', 'n', 'Murió en los 4 segundos siguientes'], ['Daño', 'n'], ['En qué']], G.map(g => `<tr class="clic" data-ir="${url({ j: e.j ? '' : g.guid, h: '' })}"><td>${quien(g.guid)}</td><td class="n"><b>${g.veces}</b></td><td class="bar"><div><i style="width:${(g.veces / max * 100).toFixed(1)}%;background:${color(g.guid)}"></i></div></td><td class="n ${g.letal ? 'malo' : ''}">${g.letal || ''}</td><td class="n">${g.dano ? corto(g.dano) : ''}</td><td>${[...g.de].sort((a, b) => b[1][0] - a[1][0]).map(([n, [v, id]]) => `<span class="mini" title="${esc(n)}">${iconoHechizo(id, 20)} ${v}</span>`).join('')}</td></tr>`))}
+    ${limpios.length ? `<p class="limpios"><b>Sin ningún fallo:</b> ${limpios.map(j => quien(j.guid)).join(' ')}</p>` : ''}</div>
+  ${una ? '' : `<div class="panel"><h3>Intento por intento</h3>${tabla([['Pelea'], ['Duración', 'n'], ['Fallos', 'n'], ['Quién más']], intentos.map(x => `<tr class="clic" data-ir="#/informe/${encodeURIComponent(X.meta.id)}/${x.p.id}?tab=fallos"><td>${iconoJefe(x.p.clave, x.p.nombre, 22)} ${esc(x.p.nombre)} #${x.p.intento} <span class="chip ${x.p.resultado}">${x.p.resultado === 'muerte' ? 'Muerto' : 'Wipe'}</span></td><td class="n">${tiempo(x.p.duracion)}</td><td class="n"><b>${x.n}</b></td><td>${x.de.slice(0, 3).map(([g, n]) => `${quien(g)} ${n}`).join(' · ')}</td></tr>`))}</div>`}
+  <p class="pista">Varios golpes seguidos del mismo charco cuentan como un fallo. A los tanques no se les apunta lo que les toca recibir.</p>`;
+}
+
+// ------------------------------------------------------------------ preparación
+function vistaPreparacion(X) {
+  const { e, U, una, quien } = X, R = new Map();
+  for (const p of U.partes) for (const x of preparacion(p.pelea, p.ev)) { const r = R.get(x.guid) || { guid: x.guid, n: 0, fr: 0, co: 0, po: 0, sin: 0, x }; r.n++; r.fr += x.frasco || x.elixires.length ? 1 : 0; r.co += x.comida ? 1 : 0; r.po += x.pociones; r.sin += x.pociones ? 0 : 1; R.set(x.guid, r); }
+  const l = [...R.values()].filter(r => !e.j || r.guid === e.j).sort((a, b) => (a.fr + a.co) / a.n - (b.fr + b.co) / b.n || a.po - b.po);
+  const n = l.length || 1, parte = (v, m) => `<b class="${v === m ? 'bien' : v ? '' : 'malo'}">${v}</b> de ${m}`, hz = (h) => `<span class="mini">${iconoHechizo(h[0], 20)} ${esc(h[1])}</span>`, no = '<span class="malo">No se vio</span>';
+  const con = (k) => l.reduce((a, r) => a + r[k], 0), tot = l.reduce((a, r) => a + r.n, 0) || 1;
+  X.c.innerHTML = `<div class="prep"><div><b>${pct(con('fr') / tot)}</b><span>con frasco o elixires</span></div><div><b>${pct(con('co') / tot)}</b><span>con comida</span></div><div><b>${num(con('po') / tot, 1)}</b><span>pociones por jugador y pelea</span></div></div>
+  <div class="panel">${tabla([['Jugador'], ['Frasco o elixires'], ['Comida'], ['Pociones', 'n']], l.map(r => `<tr><td>${quien(r.guid)}</td>${una ? `<td>${r.x.frasco ? hz(r.x.frasco) : r.x.elixires.length ? r.x.elixires.map(hz).join(' ') : no}</td><td>${r.x.comida ? '<span class="bien">Sí</span>' : no}</td><td class="n ${r.po ? '' : 'malo'}">${r.po}</td>` : `<td>${parte(r.fr, r.n)}</td><td>${parte(r.co, r.n)}</td><td class="n">${r.po}</td>`}</tr>`))}
+  <p class="pista">«No se vio» no siempre es que no lo llevara: el registro solo lo apunta si se lo tomó con el registro ya encendido. Enciéndelo antes de repartir el banquete.</p></div>`;
+}
+
 // ------------------------------------------------------------------ resumen
 function vistaResumen(X) {
   const { una, U, f, e, piezas, evit, meta, url, quien } = X;
@@ -296,5 +341,5 @@ function vistaEventos(X) {
   $('#ev-q').onchange = (x) => ir({ q: x.target.value.trim(), pag: '' });
 }
 
-const VISTAS = { resumen: vistaResumen, dano: tablaCantidades('dano'), recibido: tablaCantidades('recibido'), sanacion: tablaCantidades('sanacion'), beneficios: vistaAuras(false), perjuicios: vistaAuras(true),
+const VISTAS = { fallos: vistaFallos, preparacion: vistaPreparacion, resumen: vistaResumen, dano: tablaCantidades('dano'), recibido: tablaCantidades('recibido'), sanacion: tablaCantidades('sanacion'), beneficios: vistaAuras(false), perjuicios: vistaAuras(true),
   muertes: vistaMuertes, cortes: vistaCortes(false), disipar: vistaCortes(true), lanzar: vistaLanzar, eventos: vistaEventos };

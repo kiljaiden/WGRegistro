@@ -1,4 +1,4 @@
-# WargamesLogs · registro de bandas de WoW (versión 1.6.0)
+# WargamesLogs · registro de bandas de WoW (versión 1.7.0)
 
 Sitio propio para subir tu **WoWCombatLog.txt**, ver cómo te fue en cada jefe con gráficas, y guardar todo en tu
 **Supabase** para tener rankings por reino, guild, personaje y especialización. Funciona con logs de
@@ -111,6 +111,12 @@ y la web anterior sigue funcionando con él).
 - **Informes públicos, solo con enlace o privados**. Los privados van a otro almacén sin dirección pública; se puede cambiar después.
 - **Registro en vivo** en Chrome, Edge u Opera de PC: lee el archivo cada 5 segundos. Un intento perdido se guarda cuando el juego vuelve a escribir.
 - Los cálculos están dos veces, en `supabase/esquema.sql` y en `web/js/nucleo/estadisticas.js` (modo local): si cambias uno, cambia el otro.
+
+## Cambios de la 1.7.0
+- **Fallos** (pestaña de cada pelea y de la noche): lo que se podía evitar en ICC, El Sagrario Rubí y TOC, quién, cuántas veces y si le costó la vida. Reglas en `web/js/nucleo/fallos.js`, comprobadas con registros reales; los demás jefes usan la lista general de daño evitable.
+- **Preparación**: frasco o elixires, comida y pociones. El lector ya no pierde los frascos tras un wipe (no se van al morir y tienen su duración real).
+- **Qué puedes cambiar** (en «Comparar con el mejor»): consejos sacados de los eventos de las dos peleas, `web/js/nucleo/consejos.js`.
+- Las noches ya subidas enseñan los fallos si se subieron con la 1.2 o posterior; para la preparación corregida hay que volver a subirlas.
 
 ## Cambios de la 1.6.0
 

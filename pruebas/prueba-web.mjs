@@ -149,9 +149,9 @@ const inf1 = (await db.obtenerInforme(id1)).informe;
 assert.ok(inf1.peleas.every(p => p.eventos > 0 && !p.ev), 'los eventos se guardan aparte');
 {
   const g = inf1.peleas[0].jugadores.find(f => f.nombre === 'Kiljaiden').guid;
-  for (const tab of ['resumen', 'dano', 'recibido', 'sanacion', 'beneficios', 'perjuicios', 'muertes', 'cortes', 'disipar', 'lanzar', 'eventos'])
+  for (const tab of ['resumen', 'fallos', 'preparacion', 'dano', 'recibido', 'sanacion', 'beneficios', 'perjuicios', 'muertes', 'cortes', 'disipar', 'lanzar', 'eventos'])
     for (const [sel, q] of [['1', ''], ['2', '&t=5-30'], ['todo', ''], ['1', '&j=' + g], ['wipes', '&por=hechizo&v=banda'], ['muertes', '&por=otro&v=enemigos']])
-      await pagina(`#/informe/${id1}/${sel}?tab=${tab}${q}`, 'informe', [id1, sel], 'informe', (t, a) => { assert.ok(a.querySelector('.ana-tabs .activo')); if (!q) assert.ok(a.querySelector('#cuerpo table, #cuerpo .ana-ev, #cuerpo .vacio'), 'sin tabla'); });
+      await pagina(`#/informe/${id1}/${sel}?tab=${tab}${q}`, 'informe', [id1, sel], 'informe', (t, a) => { assert.ok(a.querySelector('.ana-tabs .activo')); if (!q) assert.ok(a.querySelector('#cuerpo table, #cuerpo .ana-ev, #cuerpo .vacio, #cuerpo .fallo'), 'sin tabla'); });
 }
 // informes de antes de la 1.2: sin eventos, con su vista de siempre
 {
@@ -163,7 +163,7 @@ assert.ok(inf1.peleas.every(p => p.eventos > 0 && !p.ev), 'los eventos se guarda
 }
 const guidK = inf1.peleas[0].jugadores.find(f => f.nombre === 'Kiljaiden').guid;
 await pagina(`#/informe/${id1}/1/${guidK}`, 'informe', [id1, '1', guidK], 'informe', (t) => assert.ok(t.includes('Comparar con el mejor')));
-await pagina(`#/comparar?a=${encodeURIComponent(id2 + ':1:' + guidK)}`, 'comparar', [], 'comparar', (t) => assert.ok(t.includes('Fantasma')));
+await pagina(`#/comparar?a=${encodeURIComponent(id2 + ':1:' + guidK)}`, 'comparar', [], 'comparar', (t) => { assert.ok(t.includes('Fantasma')); assert.ok(t.includes('Qué puedes cambiar') && !t.includes('No se pudieron')); });
 await pagina('#/rankings?exp=3&jefe=icc-marrowgar', 'rankings', [], 'rankings', (t) => assert.ok(t.includes('Kiljaiden')));
 await pagina('#/rankings?exp=3&m=hps', 'rankings', [], 'rankings', (t) => assert.ok(t.includes('Lumina')));
 for (const q of ['', '&jefe=icc-marrowgar', '&m=hps', '&m=nota', '&m=activo&clase=MAGE', '&reino=nada', '&pag=3'])
