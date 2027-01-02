@@ -83,6 +83,22 @@ bien('si falla a medias no deja restos, y se puede reintentar');
   const c = await es(null, () => db.carrera({ exp: 3 })), m = await es(null, () => db.mejores({ exp: 3 })); assert.ok(c.length && m.length);
   bien('carrera, marcas, RaiderPoints, Campañas y anuncios');
 }
+{
+  const s = { guild: 'Ge', reino: 'Bennu', banda: 'ICC', tam: 25, dificultad: 'Heroico', nota: '', fecha: new Date(Date.now() + 864e5).toISOString() }, a = { personaje: 'Ana', clase: 'MAGE', spec: 'fire', estado: 'voy' };
+  const idS = await db.guardarSalida(s); await db.apuntarse(idS, a); await db.apuntarse(idS, { ...a, estado: 'duda' }); await es(OTRO, () => db.apuntarse(idS, { ...a, personaje: 'Beto' }));
+  await es(null, async () => { assert.equal((await db.salidas()).length, 1); const l = await db.apuntes([idS]); assert.equal(l.length, 2); assert.equal(l.find(x => x.autor === YO).estado, 'duda'); await assert.rejects(db.guardarSalida(s)); await assert.rejects(db.apuntarse(idS, a)); });
+  await es(OTRO, async () => { await assert.rejects(db.guardarSalida({ ...s, id: idS, nota: 'x' })); await db.borrarSalida(idS); }); assert.equal((await db.salidas()).length, 1, 'otro no la borra');
+  await assert.rejects(db.guardarSalida({ ...s, fecha: new Date(Date.now() - 864e5).toISOString() }), 'ni en el pasado'); await assert.rejects(db.guardarSalida({ ...s, fecha: new Date(Date.now() + 200 * 864e5).toISOString() }));
+  await assert.rejects(db.apuntarse(idS, { ...a, personaje: '<b>x' })); await es(OTRO, () => db.desapuntarse(idS)); assert.equal((await db.apuntes([idS])).length, 1);
+  for (let i = 0; i < 19; i++) await db.guardarSalida(s); await assert.rejects(db.guardarSalida(s), 'como mucho 20'); await db.borrarSalida(idS); assert.equal((await db.apuntes([idS])).length, 0);
+  bien('calendario: cada uno pone y quita lo suyo, sin abusar');
+  const t = Math.floor(Date.now() / 1000) - 50, piezas = [1, 3, 5, 7, 8, 9].map(r => ({ r, i: 50000 + r, n: 'Pieza ' + r, v: 264, c: 4, e: r > 3, h: 2, g: 1 })), x = { personaje: 'Ana', reino: 'Bennu', clase: 'MAGE', spec: 'fire', nivel: 264, t, piezas };
+  const { revisarEquipo } = await import('../web/js/nucleo/equipo.js'), malos = [{ ...x, personaje: 'B<i' }, { ...x, personaje: 'Cesar', t: t + 90000 }, { ...x, personaje: 'Dora', piezas: piezas.slice(0, 3) }, { ...x, personaje: 'Eva', piezas: piezas.map(z => ({ ...z, n: '<script>' })) }];
+  assert.equal(await db.subirEquipos([x, ...malos]), 1); assert.equal(await db.subirEquipos([{ ...x, t: t - 9, nivel: 1 }]), 0, 'lo viejo no pisa a lo nuevo');
+  const g = await es(null, () => db.equipo('ana', 'bennu')), e = revisarEquipo(x); assert.deepEqual(g.piezas, e.piezas); assert.equal(g.nivel, 264); assert.ok(malos.every(m => !revisarEquipo(m)), 'la web rechaza lo mismo');
+  await es(null, () => assert.rejects(db.subirEquipos([x]))); await es(null, async () => assert.ok(Array.isArray(await db.periodos({ tipo: 'week', exp: 3, limite: 4 }))));
+  bien('equipo: gana lo más nuevo, y la base y la web rechazan lo mismo');
+}
 quien = null; await assert.rejects(db.guardarInforme(leer(), { titulo: 'z' }), /Solo los miembros/);
 bien('sin entrar no se sube');
 console.log(`\n${ok} pruebas correctas.`);

@@ -7,6 +7,7 @@ import * as vivo from '../vivo.js';
 import { escudo } from './mapa.js';
 import { VISIBILIDAD } from './informe.js';
 import { leerAddons, ARCHIVOS } from '../nucleo/addons.js';
+import { leerEquipos } from '../nucleo/equipo.js';
 
 export async function render(app, _p, ctx) {
   const { usuario, miembro } = await ctx.db.sesion(), con = param('con') === 'addons';
@@ -19,9 +20,9 @@ export async function render(app, _p, ctx) {
     <p class="vacio">De tu cuenta solo miramos tu nombre, tu correo y si estás en nuestro servidor.</p></div>`}
   <div class="panel" id="caja-addons" ${miembro && con ? '' : 'hidden'}>
     <h2>Tus puntos y tu campaña</h2>
-    <p>Elige la carpeta <code>WTF</code> de tu WoW y la web busca sola los archivos <code>RaiderPoints.lua</code> y <code>CampanasDeGuerra.lua</code> de todas tus cuentas. Cierra antes el juego: los escribe al salir.</p>
+    <p>Elige la carpeta <code>WTF</code> de tu WoW y la web busca sola los archivos <code>RaiderPoints.lua</code>, <code>CampanasDeGuerra.lua</code> y <code>WGRegistro.lua</code> (el equipo de tu banda) de todas tus cuentas. Cierra antes el juego: los escribe al salir.</p>
     <p class="juntas"><button class="btn prim" id="ad-carpeta">Elegir la carpeta WTF</button><button class="btn" id="ad-archivos">Elegir archivos sueltos</button></p>
-    <p class="vacio">El navegador preguntará si quieres «subir» toda la carpeta. Solo se abren esos dos archivos, en tu PC, y se envían los datos de juego de los personajes: nunca el nombre de tus cuentas ni tus ajustes.</p>
+    <p class="vacio">El navegador preguntará si quieres «subir» toda la carpeta. Solo se abren esos tres archivos, en tu PC, y se envían los datos de juego de los personajes: nunca el nombre de tus cuentas ni tus ajustes.</p>
     <input type="file" id="ad-c" webkitdirectory hidden><input type="file" id="ad-a" accept=".lua" multiple hidden>
     <div id="ad-vista"></div>
   </div>
@@ -104,17 +105,17 @@ export async function render(app, _p, ctx) {
 
 async function verAddons(archivos, ctx) {
   const caja = $('#ad-vista'), l = archivos.filter(f => ARCHIVOS.test(f.name) && f.size < 30e6);
-  if (!l.length) { caja.innerHTML = '<div class="causa"><b>Ahí no hay archivos de RaiderPoints ni de Campañas de Guerra.</b><br>Están en <code>WTF\\Account\\TU_CUENTA\\SavedVariables</code>.</div>'; return; }
+  if (!l.length) { caja.innerHTML = '<div class="causa"><b>Ahí no hay archivos de RaiderPoints, Campañas de Guerra ni WargamesLogs.</b><br>Están en <code>WTF\\Account\\TU_CUENTA\\SavedVariables</code>.</div>'; return; }
   caja.innerHTML = `<p class="cargando">Leyendo ${l.length} archivos…</p>`;
   const d = leerAddons(await Promise.all(l.map(async f => ({ nombre: f.name, texto: await f.text(), modificado: f.lastModified }))), localStorage.getItem('wg-reino') || ctx.config.reinoPorDefecto || '');
-  const { rp, cdg, hojas } = d.vista, n = rp.length + cdg.length + hojas.length, de = (e) => rp.filter(x => x.estado === e).length;
+  const { rp, cdg, hojas } = d.vista, n = rp.length + cdg.length + hojas.length + d.equipos.length, de = (e) => rp.filter(x => x.estado === e).length;
   caja.innerHTML = `${d.fallos.length ? `<p class="vacio">No se pudieron leer ${d.fallos.length} archivos.</p>` : ''}
     ${n ? `<div class="rejilla r3" style="margin:14px 0"><div class="tarjeta"><div class="t">RaiderPoints</div><div class="v">${num(rp.length)}</div><div class="s">${de('ok')} verificados, ${de('sin_verificar')} sin verificar${de('alterado') ? `, ${de('alterado')} alterados` : ''}</div></div>
-      <div class="tarjeta"><div class="t">Campañas de Guerra</div><div class="v">${num(cdg.length)}</div><div class="s">fichas de jugador por mes</div></div><div class="tarjeta"><div class="t">Hojas de servicio</div><div class="v">${num(hojas.length)}</div><div class="s">de tus personajes</div></div></div>
+      <div class="tarjeta"><div class="t">Campañas de Guerra</div><div class="v">${num(cdg.length)}</div><div class="s">fichas de jugador por mes</div></div><div class="tarjeta"><div class="t">Hojas de servicio</div><div class="v">${num(hojas.length)}</div><div class="s">de tus personajes</div></div><div class="tarjeta"><div class="t">Equipo</div><div class="v">${num(d.equipos.length)}</div><div class="s">personajes vistos por WargamesLogs</div></div></div>
       <p><button class="btn prim" id="ad-guardar">${ctx.db.tipo === 'local' ? 'Guardar en este navegador' : 'Subir a la página'}</button></p>` : '<p class="vacio">Los archivos no tienen puntos todavía.</p>'}`;
   if (n) $('#ad-guardar').onclick = async (e) => {
     const b = e.target; b.disabled = true; b.textContent = 'Guardando…';
-    try { const r = await ctx.db.subirAddons(d); avisar(r.rp + r.cdg + r.hojas ? `Guardado: ${r.rp} de RaiderPoints y ${r.cdg + r.hojas} de Campañas` : 'Ya estaba todo al día', 'ok'); location.hash = rp.length ? '#/raiderpoints' : '#/campanas'; }
+    try { const r = await ctx.db.subirAddons(d), eq = d.equipos.length ? await ctx.db.subirEquipos(d.equipos) : 0; avisar(r.rp + r.cdg + r.hojas + eq ? `Guardado: ${r.rp} de RaiderPoints, ${r.cdg + r.hojas} de Campañas y ${eq} equipos` : 'Ya estaba todo al día', 'ok'); location.hash = rp.length ? '#/raiderpoints' : cdg.length + hojas.length ? '#/campanas' : '#/guilds'; }
     catch (x) { avisar('No se pudo guardar: ' + (x.message || x), 'error'); b.disabled = false; b.textContent = 'Reintentar'; }
   };
 }
@@ -145,7 +146,7 @@ async function leerAddon() {
     if (!db) { avisar('El archivo del addon no tiene datos de WargamesLogs.', 'error'); return null; }
     const jugadores = Object.values(db.jugadores || {});
     const pulls = Object.values(db.pulls || {});
-    return { jugadores, pulls };
+    return { jugadores, pulls, equipos: leerEquipos(db, $('#reino').value.trim()) };
   } catch (e) {
     avisar('No se pudo leer el archivo del addon: ' + e.message, 'error');
     return null;
@@ -175,7 +176,7 @@ async function procesar(archivo, ctx) {
       const seg = ((performance.now() - t0) / 1000).toFixed(1);
       texto.textContent = `Listo en ${seg} s: ${num(m.informe.lineas)} líneas leídas, sin subir el archivo.`;
       if (addon && addon.pulls) aplicarPulls(m.informe, addon.pulls);
-      vistaPrevia(m.informe, ctx);
+      vistaPrevia(m.informe, ctx, addon ? addon.equipos : []);
     }
   };
   w.onerror = (e) => { texto.textContent = 'Error: ' + (e.message || 'no se pudo procesar'); };
@@ -201,7 +202,7 @@ function aplicarPulls(informe, pulls) {
   }
 }
 
-function vistaPrevia(inf, ctx) {
+function vistaPrevia(inf, ctx, equipos = []) {
   const prev = $('#vista-previa');
   if (!inf.peleas.length) {
     prev.innerHTML = `<div class="causa"><b>No encontré peleas contra jefes en este log.</b><br>
@@ -253,6 +254,7 @@ function vistaPrevia(inf, ctx) {
         ctx.cache.set(id, { meta: { ...meta, id, autor: (await ctx.db.sesion()).usuario.id }, informe: n });
       }
       if (!id) { avisar('No se guardó nada nuevo.'); btn.disabled = false; btn.textContent = rotulo(); return; }
+      if (equipos.length) await ctx.db.subirEquipos(equipos).catch(e => console.warn('equipo', e));
       avisar(hechos > 1 ? `${hechos} informes guardados` : 'Informe guardado', 'ok');
       location.hash = l.length > 1 ? '#/informes' : '#/informe/' + id;
     } catch (e) {

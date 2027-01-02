@@ -3,7 +3,8 @@ import { $, esc, num, hace, param, nombreJugador, enlaceGuild } from '../util.js
 import { enGuerra, todosLosFrentes } from './guerra.js';
 import { RANGOS_CDG, FACCION, mesDe, puntosCdg, guildsCdg } from '../nucleo/addons.js';
 
-const bando = (f) => `<span class="bando ${f}">${FACCION[f] || ''}</span>`;
+const emblema = (f) => FACCION[f] ? `<img src="img/cdg/medalla_${f.toLowerCase()}.webp" alt="" width="212" height="212" loading="lazy">` : '';
+const bando = (f) => `<span class="bando ${f}">${emblema(f)}${FACCION[f] || ''}</span>`;
 const suma = (l, k) => l.reduce((a, x) => a + x[k], 0);
 export function barraBandos(filas) {
   const de = (f) => filas.filter(x => x.faccion === f).reduce((a, x) => a + puntosCdg(x), 0), A = de('A'), H = de('H'), p = A + H ? 100 * A / (A + H) : 50;
@@ -11,7 +12,7 @@ export function barraBandos(filas) {
 }
 export async function render(app, _p, ctx) {
   const v = { frentes: 1, clasificacion: 1 }[param('v')] ? param('v') : param('mes') || param('bando') ? 'clasificacion' : '';
-  const cab = `<header class="heroe-cdg"><img src="img/cdg/estandarte_a.webp" alt="" width="128" height="256"><div><h1><img src="img/cdg/logo.webp" alt="Campañas de Guerra" width="512" height="256"></h1><p>Guerra abierta entre la Alianza y la Horda: frentes, operaciones y minieventos a todas horas.</p><a class="btn" href="#/subir?con=addons">Subir mi campaña</a></div><img src="img/cdg/estandarte_h.webp" alt="" width="128" height="256"></header>
+  const cab = `<header class="heroe-cdg"><img src="img/cdg/estandarte_a.webp" alt="" width="600" height="800"><div><h1><img src="img/cdg/logo.webp" alt="Campañas de Guerra" width="512" height="256"></h1><p>Guerra abierta entre la Alianza y la Horda: frentes, operaciones y minieventos a todas horas.</p><a class="btn" href="#/subir?con=addons">Subir mi campaña</a></div><img src="img/cdg/estandarte_h.webp" alt="" width="600" height="800"></header>
   <nav class="pestanas">${[['', 'En guerra ahora'], ['frentes', 'Frentes'], ['clasificacion', 'Clasificación']].map(([k, t]) => `<a class="${v === k ? 'activo' : ''}" href="#/campanas${k ? '?v=' + k : ''}">${t}</a>`).join('')}</nav>`;
   if (v !== 'clasificacion') { app.innerHTML = cab + '<div id="guerra"></div>'; if (v) todosLosFrentes($('#guerra'), param('f')); else enGuerra($('#guerra')); return; }
   const aqui = location.hash, temps = await ctx.db.temporadas(), T = temps.find(x => String(x.temporada) === param('mes')) || temps[0];
@@ -29,7 +30,7 @@ export async function render(app, _p, ctx) {
   <div class="panel">${barraBandos(filas)}<p class="vacio">Puntos de cada bando: bajas + capturas × 5. ${num(filas.length)} jugadores vistos, ${num(suma(filas, 'bajas'))} bajas y ${num(suma(filas, 'capturas'))} capturas.</p></div>
   <div class="titulos-mes">${podio('Cazador del mes', caz && nombreJugador(caz), caz && num(caz.bajas) + ' bajas', caz && caz.faccion)}${podio('Conquistador del mes', con && nombreJugador(con), con && num(con.capturas) + ' capturas', con && con.faccion)}${podio('Guild del mes', guilds[0] && enlaceGuild(guilds[0].guild, guilds[0].reino), guilds[0] && num(guilds[0].puntos) + ' puntos', guilds[0] && guilds[0].faccion)}</div>
   <div class="por-cols dos">
-    <div class="panel"><div class="cab"><h2>Jugadores</h2><span class="grupo">${[['', 'Todos'], ['A', 'Alianza'], ['H', 'Horda']].map(([k, t]) => `<a class="alterna ${f === k ? 'act' : ''}" href="${url({ bando: k })}">${t}</a>`).join('')}</span></div>
+    <div class="panel"><div class="cab"><h2>Jugadores</h2><span class="grupo">${[['', 'Todos'], ['A', 'Alianza'], ['H', 'Horda']].map(([k, t]) => `<a class="alterna ${f === k ? 'act' : ''}" href="${url({ bando: k })}">${emblema(k)}${t}</a>`).join('')}</span></div>
       ${activos.length ? `<div class="desplaza"><table class="tabla"><thead><tr><th class="n">#</th><th>Personaje</th><th>Bando</th><th>Guild</th><th>Rango</th><th class="n">Bajas</th><th class="n">Capturas</th><th class="n">Fortalezas</th><th class="n">Avanzadas</th><th class="n">Puntos</th></tr></thead><tbody>${activos.slice(0, 200).map((x, i) => `<tr><td class="n pos">${i + 1}</td><td>${nombreJugador(x)}</td><td>${bando(x.faccion)}</td><td>${enlaceGuild(x.guild, x.reino)}</td><td>${esc(RANGOS_CDG[x.rango - 1].nombre)}</td><td class="n">${num(x.bajas)}</td><td class="n">${num(x.capturas)}</td><td class="n">${num(x.fortalezas)}</td><td class="n">${num(x.avanzadas)}</td><td class="n"><b>${num(puntosCdg(x))}</b></td></tr>`).join('')}</tbody></table></div>` : `<p class="vacio">Nadie ha sumado bajas ni capturas en ${mesDe(T.temporada).toLowerCase()}.</p>`}
       ${visibles.length > activos.length ? `<p class="vacio">En el frente sin puntuar: ${visibles.filter(x => !puntosCdg(x)).slice(0, 60).map(x => nombreJugador(x)).join(', ')}.</p>` : ''}</div>
     <div>

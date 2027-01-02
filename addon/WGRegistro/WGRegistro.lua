@@ -2,13 +2,14 @@
 -- 1) Activa /combatlog solo al entrar en una banda y lo apaga al salir.
 -- 2) Guarda la especialización real de cada miembro (inspeccionando talentos), su mascota y su nivel de objeto.
 -- 3) Guarda la dificultad y el tamaño de cada pull (los logs de 3.3.5 no los traen).
--- 4) Cronometra cada jefe y guarda los récords (Tiempos.lua).
+-- 4) Apunta el equipo de cada miembro: objetos, encantamientos y gemas.
+-- 5) Cronometra cada jefe y guarda los récords (Tiempos.lua).
 -- Creado por Don Arequipa - Líder de la Comunidad Wargames.
 -- La web lee el archivo WTF\Account\<CUENTA>\SavedVariables\WGRegistro.lua al subir el log.
 -- Funciona en 2.4.3, 3.3.5, 4.3.4, 5.4.8 y 7.3.5.
 
 local ADDON = "WGRegistro"
-local VERSION = "1.4.0"
+local VERSION = "1.5.0"
 WGRegistro = WGRegistro or {}
 local R = WGRegistro
 local _, _, _, TOC = GetBuildInfo()
@@ -103,6 +104,32 @@ local function nivelObjeto(unidad)
   return math.floor(total / n + 0.5)
 end
 
+-- Lo que lleva puesto: ranura, objeto, nombre, nivel, calidad, si está encantado, huecos y gemas.
+-- Si al juego le falta el nombre de alguna pieza (aún no la ha visto), no se guarda nada a medias: se queda lo de la vez anterior.
+local function equipo(unidad)
+  local lista = {}
+  for ranura = 1, 18 do
+    local enlace = ranura ~= 4 and GetInventoryItemLink(unidad, ranura)
+    if enlace then
+      local nombre, _, calidad, nivel = GetItemInfo(enlace)
+      local id, encanto, resto = string.match(enlace, "item:(%d+):(%-?%d*):([%-%d:]*)")
+      if not nombre or not id then return nil end
+      local gemas, huecos, k = 0, 0, 0
+      for g in string.gmatch(resto .. ":", "(%-?%d*):") do
+        k = k + 1
+        if k <= 4 and g ~= "" and g ~= "0" then gemas = gemas + 1 end
+      end
+      if GetItemStats then
+        for clave, n in pairs(GetItemStats("item:" .. id) or {}) do
+          if string.find(clave, "^EMPTY_SOCKET") then huecos = huecos + n end
+        end
+      end
+      lista[#lista + 1] = { r = ranura, i = tonumber(id), n = nombre, v = nivel or 0, c = calidad or 0, e = (encanto ~= "" and encanto ~= "0") and true or nil, h = huecos, g = gemas }
+    end
+  end
+  return #lista >= 5 and lista or nil
+end
+
 -- especialización de una unidad (inspeccionada o el propio jugador)
 local function leerSpec(unidad, inspect)
   local _, clase = UnitClass(unidad)
@@ -175,6 +202,8 @@ local function guardarUnidad(unidad, inspect)
   if pet then r.mascota = pet end
   local il = nivelObjeto(unidad)
   if il then r.nivelObjeto = il end
+  local eq = equipo(unidad)
+  if eq then r.equipo = eq; r.equipoHora = time() end
   r.visto = time()
   db.jugadores[guid] = r
 end
@@ -264,6 +293,7 @@ f:SetScript("OnEvent", function(self, ev, a1)
     WGRegistroDB = WGRegistroDB or {}
     db = WGRegistroDB
     db.version = VERSION
+    db.reino = GetRealmName()
     db.jugadores = db.jugadores or {}
     db.pulls = db.pulls or {}
     if db.autoLog == nil then db.autoLog = true end

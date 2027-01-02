@@ -34,6 +34,8 @@ const vistas = {
   rankings: await import('../web/js/vistas/rankings.js'),
   personaje: await import('../web/js/vistas/personaje.js'),
   guild: await import('../web/js/vistas/guild.js'),
+  fama: await import('../web/js/vistas/fama.js'),
+  calendario: await import('../web/js/vistas/calendario.js'),
   acerca: await import('../web/js/vistas/acerca.js'),
 };
 
@@ -254,6 +256,18 @@ for (const entero of [true, false]) {
   assert.equal(nocheEnVivo(viejo, null, i.peleas[0].inicio + 864e5 * 2), null); assert.equal(nocheEnVivo(viejo, null, i.peleas[0].inicio + 864e5).peleas[0].inicio, i.peleas[0].inicio + 864e5);
   assert.equal(nocheEnVivo(viejo, i.peleas[0].inicio, 0).peleas[0].inicio, i.peleas[0].inicio);
   ok++; console.log('  ✓ en vivo solo cuenta la noche de hoy');
+}
+{
+  for (const v of ['', '?v=semanas']) await pagina('#/fama' + v, 'fama', [], 'fama', (t, a) => { assert.ok(t.includes('Récord')); assert.ok(a.querySelector('.campeon')); });
+  await pagina('#/calendario', 'calendario', [], 'calendario', (t) => assert.ok(t.includes('No hay bandas')));
+  const sid = await db.guardarSalida({ guild: 'Eternal Reapers', reino: 'Bennu', banda: 'Ciudadela de la Corona de Hielo', tam: 25, dificultad: 'Heroico', nota: 'Con frasco', fecha: new Date(Date.now() + 864e5).toISOString() });
+  await db.apuntarse(sid, { personaje: 'Lumina', clase: 'PRIEST', spec: 'holy', estado: 'voy' });
+  await pagina('#/calendario', 'calendario', [], 'calendario', (t, a) => { assert.ok(t.includes('Lumina') && t.includes('Sanadores') && t.includes('Con frasco')); assert.ok(a.querySelector('.salida strong').textContent.startsWith('1')); });
+  await pagina('#/', 'portada', [], 'portada', (t) => assert.ok(t.includes('Próximas bandas') && t.includes('Eternal Reapers')));
+  const mia = (await db.listarInformes())[0], pj = (await db.obtenerInforme(mia.id)).informe.peleas[0].jugadores.find(f => f.nombre === 'Kiljaiden'), reino = mia.reino;
+  await db.subirEquipos([{ personaje: 'Kiljaiden', reino, clase: 'MAGE', spec: 'fire', nivel: 264, t: Math.floor(Date.now() / 1000) - 5, piezas: [1, 3, 5, 7, 8].map(r => ({ r, i: 50000 + r, n: 'Pieza ' + r, v: 264, c: 4, e: false, h: 1, g: 0 })) }]);
+  await pagina(`#/personaje/${reino}/Kiljaiden`, 'personaje', [reino, 'Kiljaiden'], 'personaje', (t, a) => { assert.ok(pj && t.includes('5 huecos sin gema') && t.includes('sin encantar')); assert.ok(t.includes('Pionero'), 'logros'); assert.equal(a.querySelectorAll('.equipo li').length, 5); });
+  await db.borrarSalida(sid);
 }
 await db.borrarInforme(id2);
 await assert.rejects(db.obtenerEventos({ id: id2 }, 1), 'al borrar un informe se van sus eventos');

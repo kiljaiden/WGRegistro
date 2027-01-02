@@ -541,13 +541,122 @@ revoke execute on function public.wg_subir_addons(jsonb) from public, anon;
 revoke execute on function public.wg_sello(text) from public, anon, authenticated; -- que el servidor no fabrique sellos para nadie
 grant execute on function public.wg_subir_addons(jsonb) to authenticated;
 
+-- ------------------------------------------------------------------ calendario de bandas y equipo de los personajes
+create table if not exists public.salidas (
+  id          uuid primary key default gen_random_uuid(),
+  autor       uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  guild       text not null check (char_length(guild) between 2 and 60),
+  reino       text not null check (char_length(reino) between 1 and 60),
+  banda       text not null check (char_length(banda) between 2 and 60),
+  tam         int  not null default 25 check (tam between 5 and 40),
+  dificultad  text not null default 'Normal' check (dificultad in ('Normal', 'Heroico', 'Mítico', 'Buscador')),
+  fecha       timestamptz not null,
+  nota        text not null default '' check (char_length(nota) <= 300),
+  creado      timestamptz not null default now()
+);
+create table if not exists public.apuntes ( -- uno por miembro en cada banda
+  salida      uuid not null references public.salidas(id) on delete cascade,
+  autor       uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  personaje   text not null check (personaje ~ '^[^[:space:][:digit:][:cntrl:]<>"`,;|~]{2,24}$'),
+  clase       text not null check (clase ~ '^[A-Z]{4,12}$'),
+  spec        text not null check (spec ~ '^[a-z]{2,12}$'),
+  estado      text not null default 'voy' check (estado in ('voy', 'duda', 'no')),
+  creado      timestamptz not null default now(),
+  primary key (salida, autor)
+);
+create index if not exists salidas_fecha on public.salidas (fecha);
+create table if not exists public.equipos (
+  personaje   text not null,
+  reino       text not null,
+  clase       text,
+  spec        text,
+  nivel       int,
+  piezas      jsonb not null,
+  hora        timestamptz not null,
+  autor       uuid references auth.users(id) on delete set null
+);
+create unique index if not exists equipos_quien on public.equipos (lower(personaje), lower(reino));
+
+-- Como mucho 20 bandas por venir de cada miembro.
+create or replace function public.wg_cabe_salida() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select count(*) < 20 from public.salidas where autor = (select auth.uid()) and fecha > now();
+$$;
+revoke execute on function public.wg_cabe_salida() from public, anon;
+grant execute on function public.wg_cabe_salida() to authenticated;
+
+-- El equipo que apunta el addon: [{personaje, reino, clase, spec, nivel, t, piezas: [{r, i, n, v, c, e, h, g}]}]. Gana lo más nuevo.
+-- r ranura, i objeto, n nombre, v nivel, c calidad, e encantado, h huecos, g gemas. Las reglas están también en web/js/nucleo/equipo.js.
+create or replace function public.wg_subir_equipos(p jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int; u uuid := (select auth.uid());
+begin
+  if not public.es_miembro() then raise exception 'solo los miembros pueden subir'; end if;
+  if jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 200 then raise exception 'demasiados datos de una vez'; end if;
+  with x as (
+    select distinct on (lower(r.personaje), lower(r.reino)) r.*, (
+      select jsonb_agg(jsonb_build_object('r', q.r, 'i', q.i, 'n', q.n, 'v', q.v, 'c', q.c, 'e', coalesce(q.e, false), 'h', coalesce(q.h, 0), 'g', coalesce(q.g, 0)) order by q.r)
+      from (select distinct on (z.r) z.* from jsonb_to_recordset(case when jsonb_typeof(r.piezas) = 'array' then r.piezas else '[]' end) z(r int, i int, n text, v int, c int, e boolean, h int, g int)
+        where z.r between 1 and 18 and z.i between 1 and 400000 and z.n ~ '^[^<>"`[:cntrl:]]{1,80}$' and z.v between 0 and 1000 and z.c between 0 and 7
+          and coalesce(z.h, 0) between 0 and 6 and coalesce(z.g, 0) between 0 and 6 order by z.r) q) limpias
+    from jsonb_to_recordset(p) r(personaje text, reino text, clase text, spec text, nivel int, t bigint, piezas jsonb)
+    where r.personaje ~ '^[^[:space:][:digit:][:cntrl:]<>"`,;|~]{2,24}$' and r.reino ~ '^[^<>"`[:cntrl:]]{1,60}$' and r.t between 1 and 4102444800 and to_timestamp(r.t) < now() + interval '2 hours'
+      and coalesce(r.nivel, 0) between 0 and 1000 and coalesce(r.clase, 'MAGE') ~ '^[A-Z]{4,12}$' and coalesce(r.spec, 'fire') ~ '^[a-z]{2,12}$'
+    order by lower(r.personaje), lower(r.reino), r.t desc
+  ), z as (
+    insert into public.equipos as f (personaje, reino, clase, spec, nivel, piezas, hora, autor)
+    select personaje, reino, clase, spec, nivel, limpias, to_timestamp(t), u from x where jsonb_array_length(limpias) >= 5
+    on conflict (lower(personaje), lower(reino)) do update set personaje = excluded.personaje, reino = excluded.reino, clase = coalesce(excluded.clase, f.clase), spec = coalesce(excluded.spec, f.spec),
+      nivel = excluded.nivel, piezas = excluded.piezas, hora = excluded.hora, autor = excluded.autor
+    where excluded.hora > f.hora returning 1
+  ) select count(*) into n from z;
+  return n;
+end $$;
+revoke execute on function public.wg_subir_equipos(jsonb) from public, anon;
+grant execute on function public.wg_subir_equipos(jsonb) to authenticated;
+
+-- Lo mejor de cada semana o mes: {tipo: 'week' | 'month', exp, limite}. La noche empieza a las 6 de la mañana, como en wg_noches.
+-- El jugador de cada función es el de mejor nota media con al menos 4 jefes muertos; el récord, el que más mejoró la marca anterior.
+create or replace function public.wg_periodos(p jsonb) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  with k as (
+    select *, date_trunc(case when p->>'tipo' = 'month' then 'month' else 'week' end, (fecha at time zone 'UTC') - interval '6 hours')::date per
+    from public.peleas where publico and resultado = 'muerte' and exp = coalesce((p->>'exp')::int, 3)
+  ), pe as (select per, count(*) jefes, count(distinct ((fecha at time zone 'UTC') - interval '6 hours')::date) noches from k group by per order by per desc limit least(coalesce((p->>'limite')::int, 1), 24)
+  ), v as (
+    select *, min(duracion) over (partition by clave, tam, dificultad order by fecha, informe_id, pelea_id rows between unbounded preceding and 1 preceding) antes from k
+  ), re as (
+    select distinct on (per) per, jsonb_build_object('clave', clave, 'encuentro', encuentro, 'tam', tam, 'dificultad', dificultad, 'duracion', duracion, 'antes', antes, 'guild', guild, 'reino', reino,
+      'informe_id', informe_id, 'pelea_id', pelea_id) x
+    from v join pe using (per) where duracion < antes order by per, (antes - duracion)::float8 / antes desc, fecha, informe_id, pelea_id
+  ), gu as (
+    select distinct on (per) per, jsonb_build_object('guild', guild, 'reino', reino, 'n', n) x from (
+      select per, max(guild) guild, max(reino) reino, count(*) n from k join pe using (per) where coalesce(guild, '') <> '' group by per, lower(guild), lower(coalesce(reino, ''))) g
+    order by per, n desc, lower(guild), lower(coalesce(reino, ''))
+  ), q as (
+    select a.*, date_trunc(case when p->>'tipo' = 'month' then 'month' else 'week' end, (a.fecha at time zone 'UTC') - interval '6 hours')::date per
+    from public.parses a where publico and resultado = 'muerte' and metrica is not null and nota is not null and exp = coalesce((p->>'exp')::int, 3)
+  ), j as (
+    select per, rol, lower(personaje) a, lower(coalesce(reino, '')) b, sum(nota) s, count(*) n, (array_agg(jsonb_build_object('personaje', personaje, 'reino', reino, 'guild', guild, 'clase', clase, 'spec', spec)
+      order by fecha desc, informe_id, pelea_id))[1] x, (array_agg(raza order by fecha desc, informe_id, pelea_id) filter (where raza is not null))[1] raza
+    from q join pe using (per) where rol in ('tanque', 'sanador', 'dps') group by per, rol, lower(personaje), lower(coalesce(reino, '')) having count(*) >= 4
+  ), m as (select distinct on (per, rol) * from j order by per, rol, s::float8 / n desc, n desc, a, b
+  ), ju as (select per, jsonb_object_agg(rol, x || jsonb_build_object('rol', rol, 'raza', raza, 'n', n, 'nota', round(s::numeric / n, 1))) x from m group by per)
+  select coalesce(jsonb_agg(jsonb_build_object('desde', per, 'jefes', jefes, 'noches', noches, 'record', re.x, 'guild', gu.x, 'jugadores', coalesce(ju.x, '{}'::jsonb)) order by per desc), '[]'::jsonb)
+  from pe left join re using (per) left join gu using (per) left join ju using (per);
+$$;
+grant execute on function public.wg_periodos(jsonb) to anon, authenticated;
+
 -- ------------------------------------------------------------------ seguridad (RLS)
 alter table public.rp_fichas     enable row level security;
 alter table public.cdg_jugadores enable row level security;
 alter table public.cdg_hojas     enable row level security;
 alter table public.anuncios      enable row level security;
+alter table public.salidas       enable row level security;
+alter table public.apuntes       enable row level security;
+alter table public.equipos       enable row level security;
 do $$ declare t text; begin
-  foreach t in array array['rp_fichas', 'cdg_jugadores', 'cdg_hojas', 'anuncios'] loop
+  foreach t in array array['rp_fichas', 'cdg_jugadores', 'cdg_hojas', 'anuncios', 'salidas', 'apuntes', 'equipos'] loop
     execute format('drop policy if exists "leer todos" on public.%I', t);
     execute format('drop policy if exists "borrar moderadores" on public.%I', t);
     execute format('create policy "leer todos" on public.%I for select to anon, authenticated using (true)', t);
@@ -564,6 +673,20 @@ create policy "anuncios: crear propio"   on public.anuncios for insert to authen
 create policy "anuncios: cambiar propio" on public.anuncios for update to authenticated using (autor = (select auth.uid())) with check (autor = (select auth.uid()) and (select public.es_miembro()));
 create policy "anuncios: borrar propio"  on public.anuncios for delete to authenticated using (autor = (select auth.uid()));
 grant insert, update on public.anuncios to authenticated;
+drop policy if exists "salidas: crear propia"    on public.salidas;
+drop policy if exists "salidas: cambiar propia"  on public.salidas;
+drop policy if exists "salidas: borrar propia"   on public.salidas;
+create policy "salidas: crear propia"   on public.salidas for insert to authenticated with check (autor = (select auth.uid()) and (select public.es_miembro()) and (select public.wg_cabe_salida()) and fecha between now() - interval '1 hour' and now() + interval '90 days');
+create policy "salidas: cambiar propia" on public.salidas for update to authenticated using (autor = (select auth.uid())) with check (autor = (select auth.uid()) and (select public.es_miembro()) and fecha < now() + interval '90 days');
+create policy "salidas: borrar propia"  on public.salidas for delete to authenticated using (autor = (select auth.uid()));
+grant insert (guild, reino, banda, tam, dificultad, fecha, nota), update (guild, reino, banda, tam, dificultad, fecha, nota) on public.salidas to authenticated;
+drop policy if exists "apuntes: crear propio"    on public.apuntes;
+drop policy if exists "apuntes: cambiar propio"  on public.apuntes;
+drop policy if exists "apuntes: borrar propio"   on public.apuntes;
+create policy "apuntes: crear propio"   on public.apuntes for insert to authenticated with check (autor = (select auth.uid()) and (select public.es_miembro()) and exists (select 1 from public.salidas s where s.id = salida and s.fecha > now() - interval '3 hours'));
+create policy "apuntes: cambiar propio" on public.apuntes for update to authenticated using (autor = (select auth.uid())) with check (autor = (select auth.uid()) and (select public.es_miembro()));
+create policy "apuntes: borrar propio"  on public.apuntes for delete to authenticated using (autor = (select auth.uid()) or exists (select 1 from public.salidas s where s.id = salida and s.autor = (select auth.uid())));
+grant insert (salida, personaje, clase, spec, estado), update (personaje, clase, spec, estado) on public.apuntes to authenticated;
 grant select on public.cdg_temporadas to anon, authenticated;
 alter table public.miembros    enable row level security;
 alter table public.moderadores enable row level security;

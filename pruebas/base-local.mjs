@@ -45,7 +45,8 @@ export function crearCliente(db, quien, falla = () => false) {
   class Consulta {
     constructor(t) { Object.assign(this, { t, d: [], v: [], o: [], lim: 1000, des: 0 }); }
     si(txt, v) { this.v.push(v); this.d.push(txt + ' $' + this.v.length); return this; }
-    select(c) { this.cols = c || '*'; return this; } eq(k, v) { return this.si(`${k} =`, v); } ilike(k, v) { return this.si(`${k} ilike`, v); }
+    select(c) { this.cols = c || '*'; return this; } eq(k, v) { return this.si(`${k} =`, v); } ilike(k, v) { return this.si(`${k} ilike`, v); } gte(k, v) { return this.si(`${k} >=`, v); }
+    in(k, v) { this.v.push(v.map(String)); this.d.push(`${k}::text = any($${this.v.length}::text[])`); return this; }
     order(k, { ascending = true } = {}) { this.o.push(k + (ascending ? '' : ' desc')); return this; }
     limit(n) { this.lim = Math.min(n, 1000); return this; } range(a, b) { this.des = a; this.lim = Math.min(b - a + 1, 1000); return this; }
     maybeSingle() { this.una = true; return this; } insert(x) { this.ins = [].concat(x); return this; } update(x) { this.upd = x; return this; } delete() { this.del = true; return this; }

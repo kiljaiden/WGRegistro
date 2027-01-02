@@ -1,0 +1,22 @@
+// Tarjetas para Discord (web/api/r.mjs) y logros, con una base de mentira. Uso: node pruebas/prueba-tarjetas.mjs
+import assert from 'node:assert/strict';
+import handler, { tarjeta } from '../web/api/r.mjs';
+import { logros } from '../web/js/nucleo/logros.js';
+let ok = 0; const bien = (t) => { ok++; console.log('  ✓', t); }, id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; let pedidas = [], datos = {};
+globalThis.fetch = async (u, o) => { pedidas.push(u); if (datos.rota) throw new Error('caída'); const k = Object.keys(datos).find(x => u.includes('/rest/v1/' + x)); void o; return { ok: true, json: async () => datos[k] || [] }; };
+const abrir = async (query) => { const r = { h: {} }; await handler({ query }, { setHeader: (k, v) => { r.h[k] = v; }, status: (n) => { r.n = n; return { send: (t) => { r.t = t; } }; } }); return r; };
+console.log('Tarjetas y logros');
+datos = { 'informes?': [{ titulo: 'ICC "martes" <b>', guild: 'Eternal Reapers', reino: 'Bennu', fecha_log: '2026-12-30T02:00:00Z', peleas_n: 14 }], 'rpc/wg_resumen': { [id]: [{ clave: 'icc-marrowgar', encuentro: 'Lord Tuétano', tam: 25, dificultad: 'Heroico', muerto: true }, { clave: 'icc-lichking', encuentro: 'El Rey Exánime', tam: 25, dificultad: 'Heroico', muerto: false }] } };
+let r = await abrir({ t: 'r', a: id });
+assert.equal(r.n, 200); assert.ok(r.t.includes('Eternal Reapers: ICC &#34;martes&#34; &#60;b&#62;')); assert.ok(r.t.includes('1 jefe muerto en 14 intentos, 25 heroico') && r.t.includes('Resiste: El Rey Exánime')); assert.ok(r.t.includes('/img/bandas/icc.webp') && r.t.includes(`url=/#/informe/${id}`)); assert.ok(pedidas[0].includes('visibilidad=eq.publico'));
+bien('la tarjeta de una noche dice los jefes y no deja colar código');
+datos = {}; r = await abrir({ t: 'r', a: id }); assert.ok(r.t.includes('<title>WargamesLogs</title>')); assert.ok(r.t.includes(id)); bien('de un informe privado no dice nada, pero el enlace sirve');
+pedidas = []; for (const q of [{ t: 'r', a: "x'/><script>" }, {}, { t: 'zz', a: 'b' }]) { r = await abrir(q); assert.equal(r.n, 200); assert.ok(!r.t.includes('<script')); assert.ok(r.t.includes('url=/#/"')); } assert.equal(pedidas.length, 0);
+datos = { rota: true }; r = await abrir({ t: 'r', a: id }); assert.equal(r.n, 200); assert.ok(r.t.includes(id)); bien('con direcciones raras o la base caída sigue llevando a la web');
+datos = { 'parses?': [{ personaje: 'Ana', guild: 'Ge', clase: 'MAGE', resultado: 'muerte', nota: 80, clave: 'rs-halion' }, { personaje: 'Ana', guild: 'Ge', clase: 'MAGE', resultado: 'wipe', nota: null, clave: 'rs-halion' }] };
+const p = await tarjeta('p', 'Bennu', 'Ana'); assert.equal(p.titulo, 'Ana, de Ge'); assert.ok(p.texto.includes('1 jefes muertos, Nota WG media de 80')); assert.equal(p.zona, 'rs'); bien('tarjeta de personaje');
+const x = (i, clave, dif, mas = {}) => ({ informe_id: 'i' + Math.floor(i / 6), pelea_id: i, exp: 3, banda: 'B', clave, encuentro: clave, tam: 25, dificultad: dif, resultado: 'muerte', fecha: new Date(Date.UTC(2026, 0, 5 + Math.floor(i / 6) * 7, 20, i % 6)).toISOString(), nota: 70, muertes: 0, interrupciones: 5, ...mas });
+const l = logros([...Array.from({ length: 30 }, (_, i) => x(i, 'icc-saurfang', 'Normal')), x(30, 'icc-lichking', 'Heroico', { muertes: 1, nota: 95 }), x(31, 'icc-lichking', 'Normal', { resultado: 'wipe' })], new Set(['i0|0'])), de = Object.fromEntries(l.map(z => [z.id, z]));
+assert.equal(de.jefes.nivel, 1); assert.deepEqual(de.jefes.avance, [31, 50]); assert.equal(de['icc-lichking'].nivel, 3); assert.equal(de.intacto.nivel, 2); assert.equal(de.constante.nivel, 1); assert.equal(de.brillante.nivel, 1); assert.equal(de.silencio.nivel, 2); assert.equal(de.primero.nivel, 1); assert.deepEqual(logros([x(0, 'a', 'Normal', { resultado: 'wipe' })]), []);
+bien('logros: niveles, avance hasta el siguiente y nada a quien no mató jefes');
+console.log(`\n${ok} pruebas correctas.`);

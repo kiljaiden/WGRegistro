@@ -146,3 +146,28 @@ export function resumenes(peleas, ids) {
   return Object.fromEntries([...de].map(([id, g]) => [id, [...agrupar([...g].sort((a, b) => a.pelea_id - b.pelea_id), x => [x.clave, x.tam, x.dificultad].join('|')).values()].map(l => ({
     clave: l[0].clave, encuentro: l[0].encuentro, banda: l[0].banda, tam: l[0].tam, dificultad: l[0].dificultad, muerto: l.some(x => x.resultado === 'muerte') }))]));
 }
+
+// Lo mejor de cada semana o mes (wg_periodos)
+export function periodoDe(fecha, tipo) {
+  const d = new Date(Date.parse(fecha) - 6 * 3600000);
+  return tipo === 'month' ? d.toISOString().slice(0, 7) + '-01' : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (d.getUTCDay() + 6) % 7)).toISOString().slice(0, 10);
+}
+export function periodos(peleas, ps, f) {
+  const exp = +(f.exp || 3), k = peleas.filter(x => x.publico !== false && x.resultado === 'muerte' && x.exp === exp).sort(porLlegada), marca = new Map();
+  for (const x of k) { const c = [x.clave, x.tam, x.dificultad].join('|'); x.antes = marca.get(c) ?? null; marca.set(c, Math.min(x.duracion, x.antes ?? Infinity)); }
+  const q = agrupar(ps.filter(x => x.publico !== false && x.resultado === 'muerte' && x.exp === exp && x.metrica && x.nota != null && ['tanque', 'sanador', 'dps'].includes(x.rol)), x => periodoDe(x.fecha, f.tipo));
+  return [...agrupar(k, x => periodoDe(x.fecha, f.tipo))].sort((a, b) => cmp(b[0], a[0])).slice(0, Math.min(f.limite || 1, 24)).map(([desde, g]) => {
+    const r = g.filter(x => x.antes != null && x.duracion < x.antes).sort((a, b) => (b.antes - b.duracion) / b.antes - (a.antes - a.duracion) / a.antes || porLlegada(a, b))[0];
+    const gs = [...agrupar(g.filter(x => x.guild), x => min(x.guild) + '|' + min(x.reino))].sort((a, b) => b[1].length - a[1].length || porPartes(a[0], b[0]))[0];
+    const jugadores = {};
+    for (const [rol, l] of agrupar(q.get(desde) || [], x => x.rol)) {
+      const m = [...agrupar(l, quien)].filter(x => x[1].length >= 4).map(([c, h]) => ({ c, h, s: h.reduce((a, x) => a + x.nota, 0) })).sort((a, b) => b.s / b.h.length - a.s / a.h.length || b.h.length - a.h.length || porPartes(a.c, b.c))[0];
+      if (!m) continue;
+      const o = [...m.h].sort((a, b) => cmp(b.fecha, a.fecha) || cmp(a.informe_id, b.informe_id) || a.pelea_id - b.pelea_id), u = o[0];
+      jugadores[rol] = { personaje: u.personaje, reino: u.reino, guild: u.guild, clase: u.clase, spec: u.spec, rol, raza: (o.find(x => x.raza) || {}).raza || null, n: o.length, nota: Math.round(m.s * 10 / o.length) / 10 };
+    }
+    return { desde, jefes: g.length, noches: new Set(g.map(x => nocheDe(x.fecha))).size, jugadores,
+      record: r ? { clave: r.clave, encuentro: r.encuentro, tam: r.tam, dificultad: r.dificultad, duracion: r.duracion, antes: r.antes, guild: r.guild, reino: r.reino, informe_id: r.informe_id, pelea_id: r.pelea_id } : null,
+      guild: gs ? { guild: gs[1][0].guild, reino: gs[1][0].reino, n: gs[1].length } : null };
+  });
+}

@@ -172,6 +172,15 @@ bien('registro en vivo: cambia las filas de una vez, solo en lo propio');
     const x = (guild, clave, fecha, duracion) => ({ guild, reino: 'r', clave, primera: { fecha }, mejor: { duracion } }), t = E.tablaCarrera([x('A', '1', '2026-01-05', 9), x('B', '1', '2026-01-01', 5), x('B', '2', '2026-01-09', 5), x('C', '1', '2026-01-02', 9), x('C', '2', '2026-01-03', 9), x(null, '1', '2025-01-01', 1)]);
     assert.deepEqual(t.map(g => g.guild), ['C', 'B', 'A']); assert.deepEqual(E.porVelocidad(t).map(g => [g.guild, g.suma]), [['B', 10], ['C', 18], ['A', 9]]);
   }
+  {
+    let gente = 0, records = 0;
+    for (const tipo of ['week', 'month']) for (const limite of [1, 24]) {
+      const f = { tipo, limite, exp: 3 }, o = (x) => JSON.parse(JSON.stringify(x), (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(z => [z, v[z]])) : typeof v === 'string' && /^\d+\.\d$/.test(v) ? +v : v);
+      const a = o(await pide('wg_periodos', f)), b = o(E.periodos(pl, ps, f)); assert.ok(a.length && a.length <= limite); assert.deepEqual(a, b, 'periodos ' + tipo);
+      for (const x of a) { gente += Object.keys(x.jugadores).length; records += x.record ? 1 : 0; }
+    }
+    assert.ok(gente && records, 'los datos de prueba tienen campeones y récords'); bien('lo mejor de la semana y del mes, igual en la base y en el navegador');
+  }
   const na = await pide('wg_noches', 'UNO', 'bennu'), nb = E.noches(ps, 'uno', 'Bennu');
   igual(na.noches, nb.noches, ['noche', 'bandas', 'informe_id', 'peleas'], 'noches'); igual(na.jugadores, nb.jugadores, ['noche', 'personaje', 'reino', 'n', 'notas', 'muertes', 'clase', 'spec', 'rol', 'raza'], 'jugadores'); assert.ok(na.jugadores.some(x => x.raza));
   const ids = [...new Set(pl.map(x => x.informe_id))], re = (await como('anon', null, 'select public.wg_resumen($1::uuid[]) r', [ids])).rows[0].r, publicos = pl.filter(x => x.publico);

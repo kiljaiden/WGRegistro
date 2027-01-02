@@ -81,8 +81,9 @@ function correr(cliente) {
     local inspeccionado = nil
     function NotifyInspect(u) inspeccionado = u end
     function ClearInspectPlayer() inspeccionado = nil end
-    function GetInventoryItemLink() return "item:1" end
-    function GetItemInfo() return "x", "l", 4, 264 end
+    function GetInventoryItemLink(u, r) if r ~= 18 then return "|cffa335ee|Hitem:" .. (50000 + r) .. ":" .. (r == 1 and 3820 or 0) .. ":3525:0:0:0:0:0:80|h[Pieza]|h|r" end end
+    function GetItemInfo(l) return "Pieza " .. l:match("item:(%d+)"), l, 4, 264 end
+    function GetItemStats(l) return { EMPTY_SOCKET_RED = 1, EMPTY_SOCKET_BLUE = 1, ITEM_MOD_STAMINA_SHORT = 90 } end
     function GetRealZoneText() return "Ciudadela" end
     local SPEC = { Kiljaiden = 2, Flechazo = 3, Raizverde = 3 }
     local SPECID = { Kiljaiden = 63, Flechazo = 254, Raizverde = 105 }
@@ -147,6 +148,12 @@ assert.equal(por('Kiljaiden').nivelObjeto, 264);
 assert.deepEqual([por('Kiljaiden'), por('Flechazo'), por('Raizverde')].map(x => x.raza + '-' + x.sexo), ['gnome-f', 'troll-m', 'nightelf-f']);
 bien('3.3.5: apunta la raza y el sexo de todos');
 bien('3.3.5: lee talentos por inspección, mascota y nivel de objeto');
+{
+  const { leerEquipos, carencias } = await import('../web/js/nucleo/equipo.js'), eq = leerEquipos(d3, 'X').find(x => x.personaje === 'Flechazo');
+  assert.equal(eq.reino, 'Bennu'); assert.equal(eq.piezas.length, 16); assert.ok(!eq.piezas.some(z => z.r === 4)); assert.deepEqual(eq.piezas.find(z => z.r === 1), { r: 1, i: 50001, n: 'Pieza 50001', v: 264, c: 4, e: true, h: 2, g: 1 });
+  const c = carencias(eq.piezas); assert.equal(c.gemas, 16); assert.ok(!c.encantos.includes(1) && c.encantos.includes(5) && !c.encantos.includes(2));
+  bien('3.3.5: apunta el equipo con encantamientos, huecos y gemas, y la web lo lee');
+}
 const pull = Object.values(d3.pulls)[0];
 assert.deepEqual([pull.dificultad, pull.tam], ['Heroico', 25]);
 bien('3.3.5: anota la dificultad y el tamaño del pull');

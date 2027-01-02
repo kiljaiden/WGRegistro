@@ -1,4 +1,4 @@
-# WargamesLogs · registro de bandas de WoW (versión 1.7.0)
+# WargamesLogs · registro de bandas de WoW (versión 1.8.0)
 
 Sitio propio para subir tu **WoWCombatLog.txt**, ver cómo te fue en cada jefe con gráficas, y guardar todo en tu
 **Supabase** para tener rankings por reino, guild, personaje y especialización. Funciona con logs de
@@ -111,6 +111,13 @@ y la web anterior sigue funcionando con él).
 - **Informes públicos, solo con enlace o privados**. Los privados van a otro almacén sin dirección pública; se puede cambiar después.
 - **Registro en vivo** en Chrome, Edge u Opera de PC: lee el archivo cada 5 segundos. Un intento perdido se guarda cuando el juego vuelve a escribir.
 - Los cálculos están dos veces, en `supabase/esquema.sql` y en `web/js/nucleo/estadisticas.js` (modo local): si cambias uno, cambia el otro.
+
+## Cambios de la 1.8.0
+- **Lo mejor de la semana** en la portada y **Salón de la fama** por mes y por semana (`wg_periodos`).
+- **Calendario de bandas**: cada miembro anuncia las de su guild y los demás se apuntan con su personaje.
+- **Logros** y **equipo** en la ficha de personaje. El equipo lo apunta el addon 1.5.0 y se sube con el archivo `WGRegistro.lua`.
+- **Enlaces con tarjeta** para Discord: `/r/<registro>`, `/p/<reino>/<personaje>` y `/g/<reino>/<guild>` (`web/api/r.mjs`, solo lee lo público).
+- Estandartes y emblemas reales de la Alianza y la Horda (`herramientas/arte-bandos.py`) y un escudo para cada rango de RaiderPoints y de mazmorras (`herramientas/generar-rangos.py`).
 
 ## Cambios de la 1.7.0
 - **Fallos** (pestaña de cada pelea y de la noche): lo que se podía evitar en ICC, El Sagrario Rubí y TOC, quién, cuántas veces y si le costó la vida. Reglas en `web/js/nucleo/fallos.js`, comprobadas con registros reales; los demás jefes usan la lista general de daño evitable.

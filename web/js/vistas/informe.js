@@ -131,7 +131,7 @@ function vistaInforme(app, meta, inf, ctx, ev) {
     if (v) v.hidden = !mio || estaEnVivo(meta);
   });
   $('#copiar').onclick = async () => {
-    const d = location.origin + location.pathname + '#/informe/' + encodeURIComponent(meta.id);
+    const d = ctx.db.tipo === 'supabase' && meta.visibilidad === 'publico' && location.protocol === 'https:' ? `${location.origin}/r/${encodeURIComponent(meta.id)}` : location.origin + location.pathname + '#/informe/' + encodeURIComponent(meta.id); // con /r/ Discord enseña la tarjeta
     try { await navigator.clipboard.writeText(d); avisar(meta.visibilidad === 'privado' ? 'Enlace copiado, pero el informe es privado: nadie más podrá abrirlo.' : 'Enlace copiado', 'ok'); } catch { prompt('Copia el enlace:', d); }
   };
   $('#vis').onchange = async (e) => {

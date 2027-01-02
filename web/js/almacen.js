@@ -7,6 +7,7 @@ import { empaquetar, desempaquetar } from './nucleo/eventos.js';
 import { construirFilas, paraPosicion } from './nucleo/filas.js';
 import * as E from './nucleo/estadisticas.js';
 import { revisarRp, revisarCdg, revisarHoja, gana, quienEs } from './nucleo/addons.js';
+import { revisarEquipo } from './nucleo/equipo.js';
 
 // ------------------------------------------------------------------ compresión
 async function comprimir(obj) {
@@ -46,13 +47,13 @@ async function deCuatro(lista, fn) {
   const cola = [...lista];
   await Promise.all([1, 2, 3, 4].map(async () => { while (cola.length) await fn(cola.shift()); }));
 }
-const LECTURAS = ['obtenerInforme', 'listarInformes', 'ranking', 'rapidas', 'personaje', 'guild', 'noches', 'puntos', 'specs', 'progreso', 'vistos', 'buscar', 'claves', 'carrera', 'mejores', 'rp', 'temporadas', 'cdg', 'hojas', 'anuncios'];
+const LECTURAS = ['obtenerInforme', 'listarInformes', 'ranking', 'rapidas', 'personaje', 'guild', 'noches', 'puntos', 'specs', 'progreso', 'vistos', 'buscar', 'claves', 'carrera', 'mejores', 'rp', 'temporadas', 'cdg', 'hojas', 'anuncios', 'periodos', 'salidas', 'apuntes', 'equipo'];
 const TABLA_ADDON = { rp: 'rp_fichas', cdg: 'cdg_jugadores', hojas: 'cdg_hojas' }; // almacén local -> tabla de Supabase
 
 // ------------------------------------------------------------------ IndexedDB
 function abrirIDB() {
   return new Promise((ok, mal) => {
-    const r = indexedDB.open('wg-registro', 3);
+    const r = indexedDB.open('wg-registro', 4);
     r.onupgradeneeded = () => {
       const db = r.result;
       const crear = (n, o) => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n, o); };
@@ -61,7 +62,7 @@ function abrirIDB() {
       crear('peleas', { autoIncrement: true });
       crear('evitables', { keyPath: 'id' });
       crear('eventos');
-      for (const t of ['rp', 'cdg', 'hojas', 'anuncios']) crear(t);
+      for (const t of ['rp', 'cdg', 'hojas', 'anuncios', 'salidas', 'apuntes', 'equipos']) crear(t);
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => mal(r.error);
@@ -162,6 +163,19 @@ class AlmacenLocal {
       r[t] = cambia.size;
     }
     return r;
+  }
+  async periodos(f) { return E.periodos(await this.todasPeleas(), await this.todasParses(), f); }
+  async salidas() { const d = Date.now() - 864e5; return (await todos(this.db, 'salidas')).filter(x => Date.parse(x.fecha) > d).sort((a, b) => a.fecha.localeCompare(b.fecha)); }
+  async apuntes() { return todos(this.db, 'apuntes'); }
+  async guardarSalida(x) { const id = x.id || crypto.randomUUID(); await tx(this.db, 'salidas', 'readwrite', s => s.put({ ...x, id, autor: 'local' }, id)); return id; }
+  async borrarSalida(id) { await tx(this.db, 'salidas', 'readwrite', s => s.delete(id)); await tx(this.db, 'apuntes', 'readwrite', s => s.delete(id)); }
+  async apuntarse(salida, x) { await tx(this.db, 'apuntes', 'readwrite', s => s.put({ ...x, salida, autor: 'local' }, salida)); }
+  async desapuntarse(salida) { await tx(this.db, 'apuntes', 'readwrite', s => s.delete(salida)); }
+  async equipo(nombre, reino) { return (await todos(this.db, 'equipos')).find(x => igual(x.personaje, nombre) && igual(x.reino, reino)) || null; }
+  async subirEquipos(l) {
+    const hay = new Map((await todos(this.db, 'equipos')).map(x => [quienEs(x), x])), cambia = new Map();
+    for (const x of l) { const y = revisarEquipo(x); if (!y) continue; const k = quienEs(y), v = cambia.get(k) || hay.get(k); if (!v || y.hora > v.hora) cambia.set(k, y); }
+    await tx(this.db, 'equipos', 'readwrite', s => cambia.forEach((y, k) => s.put(y, k))); return cambia.size;
   }
   async anuncios() { return (await todos(this.db, 'anuncios')).sort((a, b) => b.actualizado.localeCompare(a.actualizado)); }
   async guardarAnuncio(a) { await tx(this.db, 'anuncios', 'readwrite', s => s.put({ ...a, autor: 'local', actualizado: new Date().toISOString() }, 'local')); }
@@ -378,6 +392,23 @@ class AlmacenSupabase {
     }
     this.recuerdo = {}; return r;
   }
+  periodos(f) { return this.pedir('wg_periodos', { p: f }); }
+  async salidas() { const { data, error } = await this.sb.from('salidas').select('*').gte('fecha', new Date(Date.now() - 864e5).toISOString()).order('fecha').limit(300); if (error) throw error; return data; }
+  async apuntes(ids) { if (!ids.length) return []; return this.todo(() => this.sb.from('apuntes').select('*').in('salida', ids).order('creado').order('autor'), 20000); }
+  async guardarSalida({ id, guild, reino, banda, tam, dificultad, fecha, nota }) {
+    await this.exigirMiembro(); const x = { guild, reino, banda, tam, dificultad, fecha, nota };
+    const r = id ? await this.sb.from('salidas').update(x).eq('id', id).select('id') : await this.sb.from('salidas').insert(x).select('id');
+    if (r.error) throw r.error; if (!r.data.length) throw new Error('esa banda no es tuya'); return r.data[0].id;
+  }
+  async borrarSalida(id) { const r = await this.sb.from('salidas').delete().eq('id', id); if (r.error) throw r.error; }
+  async apuntarse(salida, { personaje, clase, spec, estado }) {
+    const u = await this.exigirMiembro(), x = { personaje, clase, spec, estado }, r = await this.sb.from('apuntes').update(x).eq('salida', salida).eq('autor', u.id).select('salida');
+    if (r.error) throw r.error;
+    if (!r.data.length) { const i = await this.sb.from('apuntes').insert({ ...x, salida }); if (i.error) throw i.error; }
+  }
+  async desapuntarse(salida) { const u = await this.exigirMiembro(), r = await this.sb.from('apuntes').delete().eq('salida', salida).eq('autor', u.id); if (r.error) throw r.error; }
+  async equipo(nombre, reino) { const { data, error } = await this.sb.from('equipos').select('*').ilike('personaje', literal(nombre)).ilike('reino', literal(reino)).limit(1); if (error) throw error; return data[0] || null; }
+  async subirEquipos(l) { await this.exigirMiembro(); let n = 0; for (let i = 0; i < l.length; i += 100) n += await this.pedir('wg_subir_equipos', { p: l.slice(i, i + 100) }); return n; }
   async anuncios() { const { data, error } = await this.sb.from('anuncios').select('*').order('actualizado', { ascending: false }).limit(200); if (error) throw error; return data; }
   async guardarAnuncio({ guild, reino, objetivo, dias, busca, texto, contacto }) {
     const u = await this.exigirMiembro(), x = { guild, reino, objetivo, dias, busca, texto, contacto, actualizado: new Date().toISOString() };

@@ -12,7 +12,7 @@ export async function render(app, _p, ctx) {
   if (location.hash !== aqui) return;
   // las guilds juntas por lo que llevan, de la banda entera hacia abajo
   const grupos = [...new Set(tabla.map(g => g.jefes.size))].slice(0, 6).map(n => [n, tabla.filter(g => g.jefes.size === n)]);
-  app.innerHTML = `<div class="titulo-pag"><h1>La carrera${z.clave ? `: ${esc(NOMBRE_BANDA[z.clave])}` : ''}</h1>${pestanasVersion('carrera', exp)}</div>
+  app.innerHTML = `<div class="titulo-pag"><h1>La carrera${z.clave ? `: ${esc(NOMBRE_BANDA[z.clave])}` : ''}</h1>${pestanasVersion('carrera', exp)}<a class="btn peq" href="#/fama">Salón de la fama</a></div>
   ${selectorBandas('carrera', exp, vistos, z)}
   <p class="juntas">${pestanasModo('carrera', exp, modos, modo, z.clave)}</p>
   ${grupos.length ? `<div class="grupos-g">${grupos.map(([n, l]) => `<section class="${n === jefes.length ? 'todo' : ''}"><h3><b>${n}/${jefes.length}</b> ${l.length === 1 ? '1 guild' : num(l.length) + ' guilds'}</h3><ol>${l.slice(0, 3).map(g => `<li>${escudo(g.guild, '')}<span>${enlaceGuild(g.guild, g.reino)}<small>${esc(g.reino || '')}</small></span></li>`).join('')}</ol>${l.length > 3 ? `<small>y ${num(l.length - 3)} más</small>` : ''}</section>`).join('')}</div>` : ''}

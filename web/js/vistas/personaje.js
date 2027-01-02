@@ -8,7 +8,9 @@ import { colorPercentil, letra } from '../nucleo/nota.js';
 import { cuantil } from '../nucleo/estadisticas.js';
 import { celdaPerc } from './rankings.js';
 import { rangoDe, RANGOS_RP, RANGOS_DP, RANGOS_CDG, FACCION, puntosCdg, mesDe } from '../nucleo/addons.js';
-import { insigniaRp, selloRp, textoProgreso } from './raiderpoints.js';
+import { logros } from '../nucleo/logros.js';
+import { panelLogros, panelEquipo } from './ficha.js';
+import { blason, insigniaRp, selloRp, textoProgreso } from './raiderpoints.js';
 
 const media = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const igual = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
@@ -19,9 +21,9 @@ async function deAddons(ctx, nombre, reino) {
   const puesto = (k) => r.estado === 'alterado' ? 'fuera de la clasificación' : `n.º ${num(1 + limpios.filter(x => x[k] > r[k]).length)} de ${num(limpios.length)} en ${esc(r.reino)}`;
   const avance = (l, p) => { const g = rangoDe(l, p); return `<div class="avance"><i style="width:${g.sig ? (100 * (p - g.min) / (g.sig.min - g.min)).toFixed(1) : 100}%;background:${g.color}"></i></div><div class="s">${g.sig ? `faltan ${num(g.sig.min - p)} para ${esc(g.sig.nombre)}` : 'rango más alto'}</div>`; };
   const clase = (r && r.clase) || (c && c.clase) || null, html = !r && !h && !c ? '' : `<div class="rejilla r4" style="margin-bottom:18px">
-    ${r ? `<div class="tarjeta"><div class="t">RaiderPoints ${selloRp(r.estado)}</div><div class="v">${insigniaRp(r.rp)} <small style="color:${rangoDe(RANGOS_RP, r.rp).color}">${esc(rangoDe(RANGOS_RP, r.rp).nombre)}</small></div>${avance(RANGOS_RP, r.rp)}<div class="s">${puesto('rp')}</div></div>
+    ${r ? `<div class="tarjeta"><div class="t">RaiderPoints ${selloRp(r.estado)}</div><div class="v">${blason(rangoDe(RANGOS_RP, r.rp), 38)} ${insigniaRp(r.rp)} <small style="color:${rangoDe(RANGOS_RP, r.rp).color}">${esc(rangoDe(RANGOS_RP, r.rp).nombre)}</small></div>${avance(RANGOS_RP, r.rp)}<div class="s">${puesto('rp')}</div></div>
       <div class="tarjeta"><div class="t">Progreso según RaiderPoints</div><div class="v chips">${textoProgreso(r.progreso) || '-'}</div><div class="s">${num(r.jefes)} jefes muertos</div></div>
-      <div class="tarjeta"><div class="t">Mazmorras</div><div class="v">${insigniaRp(r.dp, RANGOS_DP)} <small style="color:${rangoDe(RANGOS_DP, r.dp).color}">${esc(rangoDe(RANGOS_DP, r.dp).nombre)}</small></div>${avance(RANGOS_DP, r.dp)}</div>` : ''}
+      <div class="tarjeta"><div class="t">Mazmorras</div><div class="v">${blason(rangoDe(RANGOS_DP, r.dp), 38)} ${insigniaRp(r.dp, RANGOS_DP)} <small style="color:${rangoDe(RANGOS_DP, r.dp).color}">${esc(rangoDe(RANGOS_DP, r.dp).nombre)}</small></div>${avance(RANGOS_DP, r.dp)}</div>` : ''}
     ${h || c ? `<div class="tarjeta"><div class="t">Campañas de Guerra · ${FACCION[(h || c).faccion]}</div><div class="v">${esc(RANGOS_CDG[Math.max((h || c).rango, (c || h).rango) - 1].nombre)}</div><div class="s">${h ? `${num(h.gloria)} de gloria, ${num(h.bajas)} bajas, ${num(h.capturas)} capturas` : ''}${c ? `${h ? '<br>' : ''}${mesDe(c.temporada)}: ${num(puntosCdg(c))} puntos` : ''}</div></div>` : ''}</div>`;
   return { html, clase, guild: (c && c.guild) || (r && r.guild) || null, nombre: (r || h || c || {}).personaje };
 }
@@ -29,10 +31,10 @@ const deZona = (x) => [x.exp, x.banda, x.tam, x.dificultad].join('|');
 
 export async function render(app, params, ctx) {
   const [reino, nombre] = params, aqui = location.hash;
-  const [todos, otros] = await Promise.all([ctx.db.personaje(nombre, reino), deAddons(ctx, nombre, reino)]), cara = `<a class="btn peq sig" href="#/versus?p=${encodeURIComponent(reino + '/' + nombre)}">Comparar con otro</a>`;
+  const [todos, otros, equipo] = await Promise.all([ctx.db.personaje(nombre, reino), deAddons(ctx, nombre, reino), ctx.db.equipo(nombre, reino).catch(() => null)]), cara = `<a class="btn peq sig" href="#/versus?p=${encodeURIComponent(reino + '/' + nombre)}">Comparar con otro</a>`;
   if (!todos.length) {
     if (location.hash !== aqui) return;
-    app.innerHTML = `<div class="titulo-pag">${otros.clase ? avatar({ clase: otros.clase }, 'grande') : ''}<h1 style="color:${colorClase(otros.clase)}">${esc(otros.nombre || nombre)}</h1><span class="chip">${esc(reino)}</span>${otros.guild ? `<a class="chip oro" href="#/guild/${encodeURIComponent(reino)}/${encodeURIComponent(otros.guild)}">${esc(otros.guild)}</a>` : ''}${otros.html ? cara : ''}</div>${otros.html}
+    app.innerHTML = `<div class="titulo-pag">${otros.clase ? avatar({ clase: otros.clase }, 'grande') : ''}<h1 style="color:${colorClase(otros.clase)}">${esc(otros.nombre || nombre)}</h1><span class="chip">${esc(reino)}</span>${otros.guild ? `<a class="chip oro" href="#/guild/${encodeURIComponent(reino)}/${encodeURIComponent(otros.guild)}">${esc(otros.guild)}</a>` : ''}${otros.html ? cara : ''}</div>${otros.html}${panelEquipo(equipo)}
       <div class="panel"><p class="vacio">No hay registros públicos de este personaje todavía. Cuando alguien suba un registro de una banda en la que estuvo, aquí saldrán sus marcas.</p></div>`;
     return;
   }
@@ -46,6 +48,10 @@ export async function render(app, params, ctx) {
   const ps = spec == null ? enZona : enZona.filter(x => (x.spec || '') === spec), kills = ps.filter(x => x.resultado === 'muerte');
   // percentiles de hoy, no los del día en que se subió
   const hoy = await ctx.db.posiciones(kills.map(x => ({ ...pedir(x), personaje: x.personaje, reino: x.reino }))).catch(() => null);
+  // las primeras muertes registradas de cada jefe en su reino, para el logro de pionero
+  const primeras = new Map(), exps = [...new Set(todos.filter(x => x.resultado === 'muerte').map(x => x.exp))];
+  for (const l of await Promise.all(exps.map(exp => ctx.db.carrera({ exp, reino }).catch(() => [])))) for (const x of l) { const k = [x.clave, x.tam, x.dificultad].join('|'), v = primeras.get(k); if (!v || x.primera.fecha < v.fecha) primeras.set(k, x.primera); }
+  const L = logros(todos, new Set([...primeras.values()].map(x => x.informe_id + '|' + x.pelea_id)));
   if (location.hash !== aqui) return;
   kills.forEach((x, i) => { x.hoy = hoy && hoy[i] ? hoy[i] : { percentil: x.percentil, pos: null, n: null, puntos: null }; });
   const porJefe = new Map();
@@ -67,6 +73,7 @@ export async function render(app, params, ctx) {
     <div><h1 style="color:${color}">${esc(ult.personaje)}</h1><p class="chips-l"><span>${[nombreRaza(raza), CLASES[ult.clase] ? CLASES[ult.clase].nombre : ''].filter(Boolean).join(' · ')}</span>${etiquetaSpec(ult)}<span class="cj">${icono(ult.rol)}${NOMBRE_ROL[ult.rol] || ''}</span></p>
       <p class="chips-l">${ult.guild ? `<a href="#/guild/${encodeURIComponent(reino)}/${encodeURIComponent(ult.guild)}"><b>${esc(ult.guild)}</b></a>` : ''}<span>${esc(reino)}</span></p></div>${cara}</header>
   ${otros.html}
+  ${panelLogros(L)}
   <nav class="pestanas">${[...zonas].map(([z, x]) => `<a href="${url(z)}" class="${z === zona ? 'activo' : ''}">${esc(x.banda)} ${x.tam} ${esc(x.dificultad)}</a>`).join('')}</nav>
   ${specs.length > 1 ? `<p class="juntas"><a class="alterna ${spec == null ? 'act' : ''}" href="${url(zona)}">Todas</a> ${specs.map(e => `<a class="alterna ${spec === e ? 'act' : ''}" href="${url(zona, e)}">${esc(nombreSpec(ult.clase, e))}</a>`).join(' ')}</p>` : ''}
   <div class="rejilla r4" style="margin-bottom:18px">
@@ -81,6 +88,7 @@ export async function render(app, params, ctx) {
       <td class="n">${l.length}</td><td class="n"><a href="${ver(rapida)}">${tiempo(rapida.duracion)}</a></td><td class="vacio">${fecha(Date.parse(x.fecha), false)}</td></tr>`).join('')}
   </tbody></table></div>` : '<p class="vacio">Aún no mató a ningún jefe aquí.</p>'}${faltan.length && filas.length ? `<p class="vacio">Le faltan: ${faltan.map(e => esc(e.nombre)).join(', ')}.</p>` : ''}
     <p class="vacio">El percentil y el puesto son los de hoy, frente a los demás de su especialización; cambian cuando se suben registros nuevos. Sale «-» si aún no hay con quién comparar.</p></div>
+  ${panelEquipo(equipo)}
   <div class="panel"><h3>${met.toUpperCase()} por jefe en el tiempo</h3><div id="g1"></div></div>
   <div class="panel"><h3>Nota WG y percentil en el tiempo</h3><div id="g2"></div></div>
   <div class="panel"><h3>Últimos intentos</h3><div class="desplaza"><table class="tabla"><thead><tr><th>Fecha</th><th>Jefe</th><th>Resultado</th><th class="n">DPS</th><th class="n">HPS</th><th class="n">Percentil</th><th class="n">Activo</th><th class="n">Nota</th></tr></thead><tbody>

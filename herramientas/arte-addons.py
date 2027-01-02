@@ -8,8 +8,8 @@ def guarda(im, n, q=88): (W / n).parent.mkdir(exist_ok=True); im.save(W / (n + '
 src = (rp / 'tools/logo.py').read_text(encoding='utf-8').split('# emblema')[0]
 d = {'__file__': str(rp / 'tools/logo.py')}; exec(src, d)
 guarda(d['premul'](d['np'].clip(d['a'] * 1.12, 0, 255), d['m'], d['caja'](150, 172, 1780, 1802), 480), 'rp/logo')
-M = rp / 'addon/RaiderPoints/Media'; guarda(Image.open(M / 'Blason.tga').convert('RGBA').crop((32, 4, 224, 252)), 'rp/blason'); guarda(Image.open(M / 'Emblema.tga').convert('RGBA'), 'rp/emblema')
+M = rp / 'addon/RaiderPoints/Media'; guarda(Image.open(M / 'Emblema.tga').convert('RGBA'), 'rp/emblema')
 S = next(cdg.rglob('estandarte_a.tga')).parent
-for n in ('logo', 'estandarte_a', 'estandarte_h', 'medalla_a', 'medalla_h', 'fondo_a', 'fondo_h', 'cabecera_a', 'cabecera_h', 'pendon'): guarda(Image.open(S / (n + '.tga')).convert('RGBA'), 'cdg/' + n)
+for n in ('logo', 'fondo_a', 'fondo_h', 'cabecera_a', 'cabecera_h', 'pendon'): guarda(Image.open(S / (n + '.tga')).convert('RGBA'), 'cdg/' + n)
 for f in sorted(W.glob('*/*.webp')):
     if f.parent.name in ('rp', 'cdg'): print(f.parent.name, f.name, Image.open(f).size, f.stat().st_size // 1024, 'KB')

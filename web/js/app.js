@@ -15,13 +15,15 @@ import * as comparar from './vistas/comparar.js';
 import * as rankings from './vistas/rankings.js';
 import * as personaje from './vistas/personaje.js';
 import * as guild from './vistas/guild.js';
+import * as fama from './vistas/fama.js';
+import * as calendario from './vistas/calendario.js';
 import * as acerca from './vistas/acerca.js';
 
 const app = $('#app');
 const ctx = { db: null, cache: new Map(), config: CONFIG };
 
 const RUTAS = {
-  '': portada, subir, carrera, raiderpoints, campanas, reclutamiento, versus, informes, informe, comparar, rankings, personaje, guild, guilds: guild, acerca,
+  '': portada, subir, carrera, raiderpoints, campanas, reclutamiento, versus, informes, informe, comparar, rankings, personaje, guild, guilds: guild, fama, calendario, acerca,
 };
 
 let paginaAnterior = null;
@@ -29,7 +31,7 @@ async function navegar() {
   const hash = location.hash.replace(/^#\/?/, '');
   const [ruta, ...resto] = hash.split('?')[0].split('/').map(decodeURIComponent);
   const vista = Object.hasOwn(RUTAS, ruta) ? RUTAS[ruta] : portada;
-  $$('#menu a, .subir-m').forEach(a => a.classList.toggle('activo', a.dataset.r === ({ guild: 'guilds', informe: 'informes', personaje: 'guilds', versus: 'guilds' }[ruta] || ruta)));
+  $$('#menu a, .subir-m').forEach(a => a.classList.toggle('activo', a.dataset.r === ({ guild: 'guilds', informe: 'informes', personaje: 'guilds', versus: 'guilds', calendario: 'reclutamiento', fama: 'carrera' }[ruta] || ruta)));
   document.body.dataset.s = Object.hasOwn(RUTAS, ruta) ? ruta || 'portada' : 'portada'; // cada sección, con su ambiente
   $('#menu').classList.remove('abierto'); $('#abre-menu').setAttribute('aria-expanded', 'false');
   const pagina = hash.split('?')[0], misma = pagina === paginaAnterior; // solo cambió un filtro: sin parpadeo ni saltos

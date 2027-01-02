@@ -2,6 +2,7 @@
 // Las mismas comprobaciones las hace wg_subir_addons en supabase/esquema.sql; aquí sirven para el modo local y para avisar antes de subir.
 import { leerLua } from '../util.js';
 import { CLASES } from './clases.js';
+import { leerEquipos } from './equipo.js';
 
 const R = (l) => l.map(([min, nombre, color]) => ({ min, nombre, color }));
 export const RANGOS_RP = R([[0, 'Madera', '#9e6b3d'], [250, 'Piedra', '#94948c'], [600, 'Hierro', '#8599b3'], [1000, 'Bronce', '#cc8033'], [2000, 'Plata', '#bfbfbf'], [3500, 'Oro', '#ffd100'],
@@ -64,14 +65,15 @@ export const quienEs = (x) => (x.temporada ? x.temporada + '|' : '') + x.persona
 
 // ---------------------------------------------------------------- lectura de los archivos del juego
 const ent = (v) => Math.floor(Number(v) || 0), tabla = (x) => x && typeof x === 'object' ? x : {};
-export const ARCHIVOS = /^(RaiderPoints|RaidPoints|CampanasDeGuerra)\.lua$/i;
+export const ARCHIVOS = /^(RaiderPoints|RaidPoints|CampanasDeGuerra|WGRegistro)\.lua$/i;
 // archivos: [{ nombre, texto, modificado (ms) }]. De cada uno solo salen los datos de juego: ni la cuenta ni los ajustes.
 export function leerAddons(archivos, reinoPorDefecto) {
-  const rp = [], cdg = [], hojas = [], fallos = [];
+  const rp = [], cdg = [], hojas = [], fallos = [], equipos = [];
   for (const a of archivos) {
     let lua; try { lua = leerLua(a.texto); } catch { fallos.push(a.nombre); continue; }
     const r = lua.RaiderPointsDB || lua.RaidPointsLiteDB || lua.RaidPointsDB;
     if (r) leerRp(tabla(r), reinoPorDefecto, rp);
+    if (lua.WGRegistroDB) equipos.push(...leerEquipos(lua.WGRegistroDB, reinoPorDefecto));
     if (lua.CampanasDB) leerCdg(tabla(lua.CampanasDB), reinoPorDefecto, ent(a.modificado / 1000), cdg, hojas);
   }
   // RaiderPoints no siempre guarda la guild: se toma de Campañas de Guerra, la más reciente
@@ -79,7 +81,7 @@ export function leerAddons(archivos, reinoPorDefecto) {
   for (const x of rp) x.guild ||= deGuild.get(x.personaje + '|' + x.reino) || null;
   const mejor = (l, revisar) => { const m = new Map(); for (const x of l) { const y = revisar(x); if (!y) continue; const k = quienEs(y), v = m.get(k); if (!v || gana(y, v.y)) m.set(k, { x, y }); } return [...m.values()]; };
   const A = mejor(rp, x => revisarRp(x)), B = mejor(cdg, x => revisarCdg(x)), C = mejor(hojas, x => revisarHoja(x));
-  return { rp: A.map(v => v.x), cdg: B.map(v => v.x), hojas: C.map(v => v.x), vista: { rp: A.map(v => v.y), cdg: B.map(v => v.y), hojas: C.map(v => v.y) }, fallos };
+  return { rp: A.map(v => v.x), cdg: B.map(v => v.x), hojas: C.map(v => v.x), vista: { rp: A.map(v => v.y), cdg: B.map(v => v.y), hojas: C.map(v => v.y) }, equipos, fallos };
 }
 const masVisto = (l, def) => { const m = new Map(); for (const x of l) if (x) m.set(x, (m.get(x) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || def; };
 function leerRp(db, def, sale) {

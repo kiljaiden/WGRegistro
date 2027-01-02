@@ -9,6 +9,7 @@ import { filaInforme } from './inicio.js';
 import { insigniaRp, blason } from './raiderpoints.js';
 import { tarjetasFrentes, sucesos, latir } from './guerra.js';
 import { barraBandos } from './campanas.js';
+import { campeones, nombrePeriodo } from './fama.js';
 
 const DIFS = ['Normal', 'Heroico', 'Mítico', 'Buscador'];
 // tamaño y dificultad elegidos o, si no, los que tienen más jefes muertos
@@ -45,8 +46,8 @@ export async function render(app, _p, ctx) {
   const aqui = location.hash, exp = EXPANSIONES[param('exp')] ? +param('exp') : 3, z = elegirBanda(exp, param('banda')), { bandas } = z, db = ctx.db, vistos = await db.vistos().catch(() => []);
   const { modos, modo } = modoActual(exp, vistos, z), carrera = enlaceBanda('carrera', exp, z.clave, modo);
   const f = { exp, bandas, tam: modo.tam, dificultad: modo.dificultad }, nada = { total: 0, filas: [] };
-  const [filas, mejores, dps, hps, ultimos, rp, temps, anuncios] = await Promise.all([db.carrera(f), db.mejores(f), db.puntos({ ...f, metrica: 'dps', limite: 8 }), db.puntos({ ...f, metrica: 'hps', limite: 8 }),
-    db.listarInformes({ limite: 30 }), db.rp(), db.temporadas(), db.anuncios()].map((p, i) => p.catch((e) => { console.warn(e); return i === 2 || i === 3 ? nada : []; })));
+  const [filas, mejores, dps, hps, ultimos, rp, temps, anuncios, semanas, salidas] = await Promise.all([db.carrera(f), db.mejores(f), db.puntos({ ...f, metrica: 'dps', limite: 8 }), db.puntos({ ...f, metrica: 'hps', limite: 8 }),
+    db.listarInformes({ limite: 30 }), db.rp(), db.temporadas(), db.anuncios(), db.periodos({ tipo: 'week', exp, limite: 1 }), db.salidas()].map((p, i) => p.catch((e) => { console.warn(e); return i === 2 || i === 3 ? nada : []; })));
   const T = temps[0], cdg = T ? await db.cdg(T.temporada).catch(() => []) : [];
   if (location.hash !== aqui) return;
   const jefes = jefesDe(exp, bandas, filas), tabla = tablaCarrera(filas), vivos = ultimos.filter(estaEnVivo), total = filas.reduce((a, x) => a + x.n, 0);
@@ -67,6 +68,7 @@ export async function render(app, _p, ctx) {
   </section>
   ${vivos.length ? `<div class="en-directo"><span class="chip vivo"><span class="punto"></span> En vivo</span>${vivos.slice(0, 4).map(r => `<a href="#/informe/${encodeURIComponent(r.id)}"><b>${esc(r.guild || 'Banda')}</b> ${esc(r.titulo || '')} · ${num(r.muertes_n)} jefes</a>`).join('')}</div>` : ''}
   ${exp === 3 ? `<section class="seccion" id="por-guerra"></section>` : ''}
+  ${semanas.length ? `<section class="seccion"><div class="tit"><h2>Lo mejor de la semana</h2><span class="vacio">${nombrePeriodo(semanas[0], 'week')}</span><a href="#/fama">Salón de la fama</a></div>${campeones(semanas[0])}</section>` : ''}
   <section class="seccion" id="por-banda"><div class="tit"><h2>${z.clave ? esc(NOMBRE_BANDA[z.clave]) : 'La banda del momento'}</h2><div class="por-modos">${pestanasVersion('', exp)}${pestanasModo('', exp, modos, modo, z.clave)}</div></div>
     ${selectorBandas('', exp, vistos, z)}
     <div class="por-datos"><span><b>${num(total)}</b> jefes muertos</span><span><b>${num(tabla.length)}</b> ${tabla.length === 1 ? 'guild' : 'guilds'}</span></div>
@@ -88,6 +90,7 @@ export async function render(app, _p, ctx) {
   <section class="banda-cdg"><div class="tit"><h2>Campañas de Guerra${T ? `, ${mesDe(T.temporada).toLowerCase()}` : ''}</h2><a href="#/campanas?v=clasificacion">Clasificación del mes</a></div>
     ${T ? `${barraBandos(cdg)}<div class="titulos-mes">${[['Cazador', cazador && cazador.bajas && nombreJugador(cazador), cazador && num(cazador.bajas) + ' bajas', cazador && cazador.faccion], ['Conquistador', conq && conq.capturas && nombreJugador(conq), conq && num(conq.capturas) + ' capturas', conq && conq.faccion], ['Guild', gc[0] && enlaceGuild(gc[0].guild, gc[0].reino), gc[0] && num(gc[0].puntos) + ' puntos', gc[0] && gc[0].faccion]].map(([t, n, x, f]) => `<div class="titulo-mes ${n ? f : ''}"><small class="rot">${t}</small><b>${n || 'Vacante'}</b><span>${n ? x : 'nadie ha puntuado aún'}</span></div>`).join('')}</div>` : '<p class="vacio">Aún no hay datos de ninguna campaña. <a href="#/subir?con=addons">Sube la tuya</a>.</p>'}</section>
   <div class="por-cols dos">
+    <div class="panel"><div class="cab"><h2>Próximas bandas</h2><a href="#/calendario">Calendario</a></div>${salidas.filter(x => Date.parse(x.fecha) > Date.now() - 36e5).slice(0, 5).map(x => `<div class="anuncio-mini">${enlaceGuild(x.guild, x.reino)} <span>${esc(x.banda)} ${x.tam} ${esc(x.dificultad)}</span><small>${fecha(Date.parse(x.fecha))}</small></div>`).join('') || '<p class="vacio">No hay bandas anunciadas. <a href="#/calendario">Pon la de tu guild</a>.</p>'}</div>
     <div class="panel"><div class="cab"><h2>Últimos registros</h2><a href="#/informes">Ver todos</a></div>${ultimos.length ? ultimos.slice(0, 7).map(filaInforme).join('') : '<p class="vacio">Todavía no hay registros. <a href="#/subir">Sube el primero</a>.</p>'}</div>
     <div class="panel"><div class="cab"><h2>Guilds que buscan gente</h2><a href="#/reclutamiento">Ver anuncios</a></div>
       ${anuncios.length ? anuncios.slice(0, 4).map(a => `<div class="anuncio-mini">${enlaceGuild(a.guild, a.reino)} <span>${esc(a.objetivo)}</span><small>${hace(Date.parse(a.actualizado))}</small></div>`).join('') : '<p class="vacio">No hay anuncios. <a href="#/reclutamiento">Publica el de tu guild</a>.</p>'}</div>

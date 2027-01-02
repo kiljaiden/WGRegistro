@@ -1,5 +1,6 @@
 // Reclutamiento: cada miembro puede tener un anuncio de su guild
 import { $, $$, esc, hace, param, avisar, enlaceGuild, iconoUnidad, iconoClase } from '../util.js';
+import { pestanasGente } from './calendario.js';
 import { CLASES, colorClase, nombreSpec } from '../nucleo/clases.js';
 
 export const nombreBusca = (b) => { const [c, s] = b.split(':'); return CLASES[c] ? `<span class="chip con-i" style="color:${colorClase(c)}">${iconoUnidad(s ? b : c)}${esc(s ? nombreSpec(c, s) + ' · ' : '')}${esc(CLASES[c].nombre)}</span>` : ''; };
@@ -9,6 +10,7 @@ export async function render(app, _p, ctx) {
   const mio = todos.find(a => a.autor === yo), vigentes = todos.filter(a => Date.now() - Date.parse(a.actualizado) < 30 * 864e5 || a === mio), l = vigentes.filter(a => !clase || !a.busca.length || a.busca.some(b => b.split(':')[0] === clase)), v = mio || { guild: localStorage.getItem('wg-guild') || '', reino: localStorage.getItem('wg-reino') || ctx.config.reinoPorDefecto || '', objetivo: 'ICC 25 heroico', dias: '', texto: '', contacto: '', busca: [] };
   const campo = (id, t, max, pista = '') => `<div class="campo"><label for="a-${id}">${t}</label><input id="a-${id}" maxlength="${max}" required value="${esc(v[id])}" placeholder="${pista}"></div>`;
   app.innerHTML = `<div class="titulo-pag"><h1>Guilds que buscan gente</h1><select id="a-clase" class="sel sig" aria-label="Mi clase" style="width:auto"><option value="">Cualquier clase</option>${Object.entries(CLASES).map(([k, c]) => `<option value="${k}" ${k === clase ? 'selected' : ''}>${c.nombre}</option>`).join('')}</select></div>
+  ${pestanasGente('anuncios')}
   <section class="anuncios">${l.map(a => `<article class="panel anuncio"><div class="cab"><h2>${enlaceGuild(a.guild, a.reino)}</h2><span class="vacio">${esc(a.reino)} · ${hace(Date.parse(a.actualizado))}</span></div>
     <p><b>${esc(a.objetivo)}</b> · ${esc(a.dias)}</p><p>${esc(a.texto)}</p><p>${a.busca.length ? a.busca.map(nombreBusca).join(' ') : '<span class="chip">Todas las clases</span>'}</p>
     <p class="juntas">${contacto(a.contacto)}${a.autor === yo || moderador ? `<button class="btn peq" data-borrar="${esc(a.autor)}">Quitar anuncio</button>` : ''}</p></article>`).join('') || '<div class="panel"><p class="vacio">No hay anuncios con esa clase.</p></div>'}</section>

@@ -7,7 +7,11 @@ export const insigniaRp = (p, lista = RANGOS_RP) => `<strong class="rp" style="c
 export const selloRp = (e) => `<span class="sello ${esc(e)}" title="${esc((ESTADOS[e] || [])[1])}">${esc((ESTADOS[e] || [e])[0])}</span>`;
 export const textoProgreso = (s) => progresoRp(s).map(x => `<span class="chip">${x.banda} ${x.jefes}/${x.total} ${esc(x.modo)}</span>`).join(' ');
 // blasón del rango, teñido con su color (arte del addon)
-export const blason = (r, lado = 40) => `<i class="blason" style="--c:${r.color};width:${lado}px;height:${Math.round(lado * 1.29)}px" title="${esc(r.nombre)}"></i>`;
+// escudo del rango, de la hoja img/rp/rangos.webp (arriba RaiderPoints, abajo mazmorras)
+export function blason(r, lado = 40) {
+  const d = RANGOS_DP.findIndex(x => x.nombre === r.nombre), x = d < 0 ? Math.max(0, RANGOS_RP.findIndex(z => z.nombre === r.nombre)) : d, t = Math.round(lado * 1.25);
+  return `<i class="blason" style="width:${t}px;height:${t}px;background-position:${(x / 12 * 100).toFixed(3)}% ${d < 0 ? 0 : 100}%" title="${esc(r.nombre)}"></i>`;
+}
 const falta = (r, p) => r.sig ? 100 * (p - r.min) / (r.sig.min - r.min) : 100;
 const POR_PAG = 100;
 
