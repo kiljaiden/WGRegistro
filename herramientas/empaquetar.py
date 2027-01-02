@@ -2,7 +2,7 @@
 """Crea los zips de WargamesLogs en dist/: la web, el addon para cada versión del juego y la fuente completa.
 Uso: python3 herramientas/empaquetar.py"""
 import shutil, zipfile, pathlib
-VERSION = "1.8.1"  # la web
+VERSION = "1.9.0"  # la web
 ADDON = "1.5.0"
 raiz = pathlib.Path(__file__).resolve().parent.parent
 dist = raiz / "dist"; dist.mkdir(exist_ok=True)
@@ -31,6 +31,16 @@ for cliente, interfaz in CLIENTES.items():
 descargas = raiz / "web/descargas"; descargas.mkdir(exist_ok=True)
 for cliente in CLIENTES:
     shutil.copyfile(dist / f"WGRegistro-addon-{ADDON}-{cliente}.zip", descargas / f"WGRegistro-{cliente}.zip")
+# RaiderPoints, su Lite y Campañas de Guerra, desde sus carpetas de trabajo: NUNCA desde un cliente, que lleva datos de personajes.
+import re, json
+PAQ = {}
+for nombre, origen in {"RaiderPoints": "RaiderPoints-tools/addon/RaiderPoints", "RaidPoints": "RaiderPoints-tools/addon-lite/RaidPoints", "CampanasDeGuerra": "CampanasDeGuerra/src"}.items():
+    o = raiz.parent / origen
+    if not o.is_dir(): raise SystemExit(f"falta {o}")
+    zip_dir(descargas / f"{nombre}.zip", o, nombre, excluir=("Cuentas.lua",))  # Cuentas.lua es de cada jugador: así no se le pisa al actualizar
+    PAQ[nombre] = (f"{nombre}.zip", re.search(r"## Version: *([\d.]+)", (o / f"{nombre}.toc").read_text(encoding="utf-8"))[1])
+for cliente in CLIENTES: PAQ[f"WGRegistro-{cliente}"] = (f"WGRegistro-{cliente}.zip", ADDON)
+(raiz / "web/js/nucleo/descargasGen.js").write_text("// Lo escribe herramientas/empaquetar.py\nexport const PAQUETES = " + json.dumps({k: {"archivo": a, "version": v, "peso": (descargas / a).stat().st_size} for k, (a, v) in PAQ.items()}, indent=1) + ";\n", encoding="utf-8", newline="\n")
 zip_dir(dist / f"WGRegistro-web-{VERSION}.zip", raiz / "web", "wg-registro-web")
 zip_dir(dist / f"WGRegistro-fuente-{VERSION}.zip", raiz, "wg-registro", excluir=("dist", "node_modules"))
 for f in sorted(dist.iterdir()):

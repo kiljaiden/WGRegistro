@@ -17,13 +17,14 @@ import * as personaje from './vistas/personaje.js';
 import * as guild from './vistas/guild.js';
 import * as fama from './vistas/fama.js';
 import * as calendario from './vistas/calendario.js';
+import * as descargas from './vistas/descargas.js';
 import * as acerca from './vistas/acerca.js';
 
 const app = $('#app');
 const ctx = { db: null, cache: new Map(), config: CONFIG };
 
 const RUTAS = {
-  '': portada, subir, carrera, raiderpoints, campanas, reclutamiento, versus, informes, informe, comparar, rankings, personaje, guild, guilds: guild, fama, calendario, acerca,
+  '': portada, subir, carrera, raiderpoints, campanas, reclutamiento, versus, informes, informe, comparar, rankings, personaje, guild, guilds: guild, fama, calendario, descargas, acerca,
 };
 
 let paginaAnterior = null;

@@ -12,7 +12,7 @@ export function barraBandos(filas) {
 }
 export async function render(app, _p, ctx) {
   const v = { frentes: 1, clasificacion: 1 }[param('v')] ? param('v') : param('mes') || param('bando') ? 'clasificacion' : '';
-  const cab = `<header class="heroe-cdg"><img src="img/cdg/estandarte_a.webp" alt="" width="600" height="800"><div><h1><img src="img/cdg/logo.webp" alt="Campañas de Guerra" width="512" height="256"></h1><p>Guerra abierta entre la Alianza y la Horda: frentes, operaciones y minieventos a todas horas.</p><a class="btn" href="#/subir?con=addons">Subir mi campaña</a></div><img src="img/cdg/estandarte_h.webp" alt="" width="600" height="800"></header>
+  const cab = `<header class="heroe-cdg"><img src="img/cdg/estandarte_a.webp" alt="" width="600" height="800"><div><h1><img src="img/cdg/logo.webp" alt="Campañas de Guerra" width="512" height="256"></h1><p>Guerra abierta entre la Alianza y la Horda: frentes, operaciones y minieventos a todas horas.</p><span class="juntas" style="justify-content:center"><a class="btn prim" href="#/descargas">Descargar el addon</a><a class="btn" href="#/subir?con=addons">Subir mi campaña</a></span></div><img src="img/cdg/estandarte_h.webp" alt="" width="600" height="800"></header>
   <nav class="pestanas">${[['', 'En guerra ahora'], ['frentes', 'Frentes'], ['clasificacion', 'Clasificación']].map(([k, t]) => `<a class="${v === k ? 'activo' : ''}" href="#/campanas${k ? '?v=' + k : ''}">${t}</a>`).join('')}</nav>`;
   if (v !== 'clasificacion') { app.innerHTML = cab + '<div id="guerra"></div>'; if (v) todosLosFrentes($('#guerra'), param('f')); else enGuerra($('#guerra')); return; }
   const aqui = location.hash, temps = await ctx.db.temporadas(), T = temps.find(x => String(x.temporada) === param('mes')) || temps[0];

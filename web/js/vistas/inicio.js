@@ -20,7 +20,7 @@ export async function render(app, _p, ctx) {
     <p class="vacio">De tu cuenta solo miramos tu nombre, tu correo y si estás en nuestro servidor.</p></div>`}
   <div class="panel" id="caja-addons" ${miembro && con ? '' : 'hidden'}>
     <h2>Tus puntos y tu campaña</h2>
-    <p>Elige la carpeta <code>WTF</code> de tu WoW y la web busca sola los archivos <code>RaiderPoints.lua</code>, <code>CampanasDeGuerra.lua</code> y <code>WGRegistro.lua</code> (el equipo de tu banda) de todas tus cuentas. Cierra antes el juego: los escribe al salir.</p>
+    <p>Elige la carpeta <code>WTF</code> de tu WoW y la web busca sola los archivos <code>RaiderPoints.lua</code>, <code>CampanasDeGuerra.lua</code> y <code>WGRegistro.lua</code> (el equipo de tu banda) de todas tus cuentas. Cierra antes el juego: los escribe al salir. ¿Aún no los tienes? <a href="#/descargas">Descárgalos aquí</a>.</p>
     <p class="juntas"><button class="btn prim" id="ad-carpeta">Elegir la carpeta WTF</button><button class="btn" id="ad-archivos">Elegir archivos sueltos</button></p>
     <p class="vacio">El navegador preguntará si quieres «subir» toda la carpeta. Solo se abren esos tres archivos, en tu PC, y se envían los datos de juego de los personajes: nunca el nombre de tus cuentas ni tus ajustes.</p>
     <input type="file" id="ad-c" webkitdirectory hidden><input type="file" id="ad-a" accept=".lua" multiple hidden>

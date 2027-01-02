@@ -35,6 +35,7 @@ const vistas = {
   personaje: await import('../web/js/vistas/personaje.js'),
   guild: await import('../web/js/vistas/guild.js'),
   fama: await import('../web/js/vistas/fama.js'),
+  descargas: await import('../web/js/vistas/descargas.js'),
   calendario: await import('../web/js/vistas/calendario.js'),
   acerca: await import('../web/js/vistas/acerca.js'),
 };
@@ -259,6 +260,7 @@ for (const entero of [true, false]) {
 }
 {
   for (const v of ['', '?v=semanas']) await pagina('#/fama' + v, 'fama', [], 'fama', (t, a) => { assert.ok(t.includes('Récord')); assert.ok(a.querySelector('.campeon')); });
+  await pagina('#/descargas', 'descargas', [], 'descargas', (t, a) => { const l = [...a.querySelectorAll('a[download]')].map(x => x.getAttribute('href')); assert.equal(l.length, 8); for (const x of l) assert.ok(readFileSync(new URL('../web/' + x, import.meta.url)).length > 5000, x); assert.ok(t.includes('Campañas de Guerra')); });
   await pagina('#/calendario', 'calendario', [], 'calendario', (t) => assert.ok(t.includes('No hay bandas')));
   const sid = await db.guardarSalida({ guild: 'Eternal Reapers', reino: 'Bennu', banda: 'Ciudadela de la Corona de Hielo', tam: 25, dificultad: 'Heroico', nota: 'Con frasco', fecha: new Date(Date.now() + 864e5).toISOString() });
   await db.apuntarse(sid, { personaje: 'Lumina', clase: 'PRIEST', spec: 'holy', estado: 'voy' });

@@ -1,4 +1,4 @@
-# WargamesLogs · registro de bandas de WoW (versión 1.8.1)
+# WargamesLogs · registro de bandas de WoW (versión 1.9.0)
 
 Sitio propio para subir tu **WoWCombatLog.txt**, ver cómo te fue en cada jefe con gráficas, y guardar todo en tu
 **Supabase** para tener rankings por reino, guild, personaje y especialización. Funciona con logs de
@@ -111,6 +111,9 @@ y la web anterior sigue funcionando con él).
 - **Informes públicos, solo con enlace o privados**. Los privados van a otro almacén sin dirección pública; se puede cambiar después.
 - **Registro en vivo** en Chrome, Edge u Opera de PC: lee el archivo cada 5 segundos. Un intento perdido se guarda cuando el juego vuelve a escribir.
 - Los cálculos están dos veces, en `supabase/esquema.sql` y en `web/js/nucleo/estadisticas.js` (modo local): si cambias uno, cambia el otro.
+
+## Cambios de la 1.9.0
+- **Descargas** (`#/descargas`): RaiderPoints, su Lite, Campañas de Guerra y el addon de la página. Al cambiar un addon, `python herramientas/empaquetar.py` rehace los zips y las versiones.
 
 ## Cambios de la 1.8.1
 - `#/subir?auto=1`: la abre Wargames Launcher al cerrar el juego; guarda sola las noches nuevas, sin repetir las que ya están.
