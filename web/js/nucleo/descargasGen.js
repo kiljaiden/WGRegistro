@@ -2,18 +2,18 @@
 export const PAQUETES = {
  "RaiderPoints": {
   "archivo": "RaiderPoints.zip",
-  "version": "6.5.2",
-  "peso": 475787
+  "version": "6.5.3",
+  "peso": 1215451
  },
  "RaidPoints": {
   "archivo": "RaidPoints.zip",
-  "version": "1.2.2",
-  "peso": 355155
+  "version": "1.2.3",
+  "peso": 557321
  },
  "CampanasDeGuerra": {
   "archivo": "CampanasDeGuerra.zip",
-  "version": "8.3.2",
-  "peso": 2929009
+  "version": "8.3.3",
+  "peso": 3118605
  },
  "WGRegistro-2.4.3": {
   "archivo": "WGRegistro-2.4.3.zip",
