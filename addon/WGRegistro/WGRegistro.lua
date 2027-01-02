@@ -1,13 +1,16 @@
--- WG Registro - addon acompañante del registro de bandas WG Registro.
+-- WargamesLogs - addon acompañante del registro de bandas WargamesLogs.
 -- 1) Activa /combatlog solo al entrar en una banda y lo apaga al salir.
 -- 2) Guarda la especialización real de cada miembro (inspeccionando talentos), su mascota y su nivel de objeto.
 -- 3) Guarda la dificultad y el tamaño de cada pull (los logs de 3.3.5 no los traen).
+-- 4) Cronometra cada jefe y guarda los récords (Tiempos.lua).
 -- Creado por Don Arequipa - Líder de la Comunidad Wargames.
 -- La web lee el archivo WTF\Account\<CUENTA>\SavedVariables\WGRegistro.lua al subir el log.
 -- Funciona en 2.4.3, 3.3.5, 4.3.4, 5.4.8 y 7.3.5.
 
 local ADDON = "WGRegistro"
-local VERSION = "1.1.0"
+local VERSION = "1.4.0"
+WGRegistro = WGRegistro or {}
+local R = WGRegistro
 local _, _, _, TOC = GetBuildInfo()
 TOC = tonumber(TOC) or 30300
 
@@ -16,7 +19,7 @@ local db
 local cola, enCola = {}, {}
 local inspeccionando, inspeccionInicio = nil, 0
 
-local PREFIJO = "|cffe0b84aWG Registro|r: "
+local PREFIJO = "|cffe0b84aWargamesLogs|r: "
 local function msg(t) DEFAULT_CHAT_FRAME:AddMessage(PREFIJO .. t) end
 
 -- orden de las ramas de talentos por clase (2.4.3 a 4.3.4)
@@ -79,6 +82,8 @@ local function dificultad()
   return dif, tam, nombre or GetRealZoneText()
 end
 
+R.msg, R.miembros, R.instanciaBanda, R.dificultad, R.TOC, R.VERSION = msg, miembros, instanciaBanda, dificultad, TOC, VERSION
+
 local function nivelObjeto(unidad)
   if unidad == "player" and GetAverageItemLevel then
     local _, eq = GetAverageItemLevel()
@@ -132,6 +137,28 @@ local function leerSpec(unidad, inspect)
   return clase, nil
 end
 
+-- La raza y el sexo no salen en el registro de combate: se apuntan sin inspeccionar a nadie.
+local function raza(r, unidad)
+  local _, token = UnitRace(unidad)
+  if token and token ~= "" then
+    r.raza = string.lower(token)
+    local s = UnitSex(unidad)
+    r.sexo = s == 3 and "f" or s == 2 and "m" or nil
+  end
+end
+local function guardarRazas()
+  for _, u in ipairs(miembros()) do
+    local guid, nombre = UnitGUID(u), UnitName(u)
+    if guid and nombre then
+      local r = db.jugadores[guid] or { guid = guid }
+      local _, clase = UnitClass(u)
+      r.nombre = nombre; r.clase = clase or r.clase; r.visto = r.visto or time()
+      raza(r, u)
+      if r.raza then db.jugadores[guid] = r end
+    end
+  end
+end
+
 local function guardarUnidad(unidad, inspect)
   local guid = UnitGUID(unidad)
   if not guid then return end
@@ -142,6 +169,7 @@ local function guardarUnidad(unidad, inspect)
   r.nombre = nombre
   if reino and reino ~= "" then r.reino = reino end
   r.clase = clase or r.clase
+  raza(r, unidad)
   if spec then r.spec = spec end
   local pet = UnitGUID(unidad == "player" and "pet" or (unidad .. "pet"))
   if pet then r.mascota = pet end
@@ -243,12 +271,14 @@ f:SetScript("OnEvent", function(self, ev, a1)
     -- olvidar jugadores no vistos en 60 días
     local limite = time() - 60 * 86400
     for g, r in pairs(db.jugadores) do if (r.visto or 0) < limite then db.jugadores[g] = nil end end
+    if R.cargar then R.cargar(db) end
   elseif not db then
     return
   elseif ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then
-    revisarLog(); guardarUnidad("player", false); encolar()
+    revisarLog(); guardarUnidad("player", false); guardarRazas(); encolar()
+    if R.zona then R.zona() end
   elseif ev == "RAID_ROSTER_UPDATE" or ev == "PARTY_MEMBERS_CHANGED" or ev == "GROUP_ROSTER_UPDATE" then
-    encolar()
+    guardarRazas(); encolar()
   elseif ev == "PLAYER_TALENT_UPDATE" or ev == "ACTIVE_TALENT_GROUP_CHANGED" or ev == "PLAYER_SPECIALIZATION_CHANGED" or ev == "CHARACTER_POINTS_CHANGED" then
     guardarUnidad("player", false)
   elseif ev == "INSPECT_TALENT_READY" then
@@ -256,7 +286,7 @@ f:SetScript("OnEvent", function(self, ev, a1)
   elseif ev == "INSPECT_READY" then
     alInspeccionar(a1)
   elseif ev == "PLAYER_REGEN_DISABLED" then
-    anotarPull()
+    anotarPull(); guardarRazas()
   elseif ev == "UNIT_PET" then
     if a1 then guardarMascota(a1) end
   end
@@ -284,12 +314,14 @@ SlashCmdList.WGREGISTRO = function(txt)
     db.jugadores = {}; db.pulls = {}; msg("datos borrados.")
   elseif txt == "inspeccionar" then
     encolar(); msg(#cola .. " jugadores en cola para leer su especialización.")
+  elseif R.orden and R.orden(txt) then
+    return
   else
     local n, conSpec = 0, 0
     for _, r in pairs(db.jugadores) do n = n + 1; if r.spec then conSpec = conSpec + 1 end end
     msg("v" .. VERSION .. " · registro de combate: " .. (LoggingCombat() and "|cff5cc46cencendido|r" or "|cffe0533dapagado|r"))
     msg(n .. " jugadores guardados (" .. conSpec .. " con especialización), " .. #db.pulls .. " pulls.")
-    msg("/wgr log · /wgr salir · /wgr inspeccionar · /wgr limpiar")
+    msg("/wgr tiempos · /wgr mover · /wgr log · /wgr salir · /wgr inspeccionar · /wgr limpiar")
     msg("Al subir tu log en la web, añade el archivo WTF\\Account\\TU_CUENTA\\SavedVariables\\WGRegistro.lua")
   end
 end

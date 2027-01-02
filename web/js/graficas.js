@@ -1,4 +1,4 @@
-// WG Registro - gráficas propias en SVG (sin librerías).
+// WargamesLogs - gráficas propias en SVG (sin librerías).
 import { esc, corto, tiempo } from './util.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -56,9 +56,10 @@ export function grafLineas(cont, series, opc = {}) {
     svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.grueso || 2}" ${s.discontinua ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
     if (opc.puntos) for (const [x, y] of s.puntos) svg += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="${s.color}"/>`;
   }
+  if (opc.alElegir) svg += `<rect class="tramo" x="0" y="${m.s}" width="0" height="${alto - m.s - m.b}"/>`;
   svg += `<line class="cursor" x1="0" x2="0" y1="${m.s}" y2="${alto - m.b}" visibility="hidden"/>`;
   svg += `<rect class="captura" x="${m.i}" y="${m.s}" width="${ancho - m.i - m.d}" height="${alto - m.s - m.b}" fill="transparent"/></svg>`;
-  const leyenda = series.length > 1 || opc.leyenda ? `<div class="leyenda">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.nombre)}</span>`).join('')}</div>` : '';
+  const leyenda = !opc.sinLeyenda && (series.length > 1 || opc.leyenda) ? `<div class="leyenda">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.nombre)}</span>`).join('')}</div>` : '';
   cont.innerHTML = `<div class="graf-caja">${svg}<div class="tip" hidden></div></div>${leyenda}`;
   const caja = cont.querySelector('.graf-caja');
   const tip = caja.querySelector('.tip');
@@ -81,6 +82,17 @@ export function grafLineas(cont, series, opc = {}) {
     tip.style.top = '8px';
     cursor.setAttribute('x1', px); cursor.setAttribute('x2', px); cursor.setAttribute('visibility', 'visible');
   });
+  if (opc.alElegir) { // arrastrar sobre la gráfica elige un tramo
+    const zona = caja.querySelector('.captura'), tramo = caja.querySelector('.tramo');
+    zona.style.cursor = 'crosshair'; zona.style.touchAction = 'pan-y';
+    const en = (e) => { const r = svgEl.getBoundingClientRect(); return Math.max(m.i, Math.min(ancho - m.d, (e.clientX - r.left) * (ancho / r.width))); };
+    const aX = (px) => xMin + (px - m.i) / (ancho - m.i - m.d) * (xMax - xMin);
+    let a = null;
+    zona.addEventListener('pointerdown', (e) => { if (e.button) return; a = en(e); zona.setPointerCapture(e.pointerId); });
+    zona.addEventListener('pointermove', (e) => { if (a === null) return; const b = en(e); tramo.setAttribute('x', Math.min(a, b)); tramo.setAttribute('width', Math.abs(b - a)); });
+    zona.addEventListener('pointerup', (e) => { if (a === null) return; const b = en(e), i = a; a = null; tramo.setAttribute('width', 0); if (Math.abs(b - i) > 6) opc.alElegir(aX(Math.min(i, b)), aX(Math.max(i, b))); });
+    zona.addEventListener('pointercancel', () => { a = null; tramo.setAttribute('width', 0); });
+  }
   caja.querySelector('.captura').addEventListener('mouseleave', () => { tip.hidden = true; cursor.setAttribute('visibility', 'hidden'); });
 }
 

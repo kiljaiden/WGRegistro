@@ -1,4 +1,4 @@
-// WG Registro - daño evitable.
+// WargamesLogs - daño evitable.
 // Lista inicial de hechizos de jefe que se pueden esquivar (fuego en el suelo, explosiones, etc.).
 // Es solo un punto de partida: en la web cada banda puede marcar o desmarcar hechizos como evitables
 // desde la pestaña "Daño recibido", y esa lista propia se guarda (en el navegador o en Supabase).

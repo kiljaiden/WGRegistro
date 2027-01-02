@@ -1,4 +1,4 @@
-// Genera un WoWCombatLog.txt de ejemplo con formato 3.3.5 (Warmane) para probar WG Registro sin entrar al juego.
+// Genera un WoWCombatLog.txt de ejemplo con formato 3.3.5 (Warmane) para probar WargamesLogs sin entrar al juego.
 // Banda de 10: Lord Marrowgar (muerte), Lady Deathwhisper (wipe y luego muerte).
 // Uso: node herramientas/generar-log.mjs ejemplos/WoWCombatLog-ejemplo.txt
 

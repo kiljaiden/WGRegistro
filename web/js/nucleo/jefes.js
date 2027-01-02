@@ -1,4 +1,4 @@
-// WG Registro - base de encuentros de banda.
+// WargamesLogs - base de encuentros de banda.
 // Cada encuentro: clave única, expansión (2=TBC 2.4.3, 3=WotLK 3.3.5, 4=Cata 4.3.4, 5=MoP 5.4.8),
 // banda, nombre canónico, npcs que inician el encuentro y npcs que deben morir para la victoria.
 // El nombre que se muestra en la web es el que trae el propio log (idioma del cliente).
@@ -26,6 +26,10 @@ const B = {
 // opciones.victoria: hechizo que el propio jefe solo lanza cuando la banda gana (señal segura, sin estimar).
 // opciones.restoVida: parte de la vida con la que el jefe se da por vencido (el Rey Exánime, 10 %).
 // opciones.cualquiera: basta con que muera uno de la lista (a Halion se le registra por su controlador).
+// opciones.todos: gana quien mata a todos los que han salido (los Campeones de facción cambian según el tamaño y el bando).
+// opciones.nave: las dos naves de la Batalla naval; va del primer al último cañonazo de la banda a la nave enemiga.
+// opciones.fijo: se usa siempre nuestro nombre, no el del primer enemigo que aparezca.
+// opciones.sinMarca: cuenta como jefe muerto, pero no entra en los rankings de daño y sanación.
 // opciones.intervieneEn: peleas de otros jefes en las que este aparece sin que empiece la suya.
 const LISTA = [
   // ---------- 2.4.3 ----------
@@ -120,10 +124,13 @@ const LISTA = [
   ['uld-algalon', 3, 'uld', 'Algalon the Observer', [32871], [], { sinMuerte: true }],
   ['toc-beasts', 3, 'toc', 'The Beasts of Northrend', [34796, 35144, 34799, 34797], [34797]],
   ['toc-jaraxxus', 3, 'toc', 'Lord Jaraxxus', [34780]],
+  ['toc-champions', 3, 'toc', 'Faction Champions', [34441, 34444, 34445, 34447, 34448, 34449, 34450, 34451, 34453, 34454, 34455, 34456, 34458, 34459,
+    34460, 34461, 34463, 34465, 34466, 34467, 34468, 34469, 34470, 34471, 34472, 34473, 34474, 34475], null, { todos: 6, fijo: true }],
   ['toc-twins', 3, 'toc', "The Twin Val'kyr", [34497, 34496]],
   ['toc-anubarak', 3, 'toc', "Anub'arak", [34564]],
   ['icc-marrowgar', 3, 'icc', 'Lord Marrowgar', [36612]],
   ['icc-deathwhisper', 3, 'icc', 'Lady Deathwhisper', [36855]],
+  ['icc-gunship', 3, 'icc', 'Icecrown Gunship Battle', [37215, 37540], [], { sinMuerte: true, nave: true, fijo: true, sinMarca: true }],
   ['icc-saurfang', 3, 'icc', 'Deathbringer Saurfang', [37813]],
   ['icc-festergut', 3, 'icc', 'Festergut', [36626]],
   ['icc-rotface', 3, 'icc', 'Rotface', [36627]],
@@ -221,6 +228,7 @@ export const ENCUENTROS = LISTA.map(([clave, exp, banda, nombre, npcs, muerte, o
   victoria: (opc && opc.victoria) || 0,
   restoVida: (opc && opc.restoVida) || 0,
   cualquiera: !!(opc && opc.cualquiera),
+  todos: (opc && opc.todos) || 0, nave: !!(opc && opc.nave), fijo: !!(opc && opc.fijo), sinMarca: !!(opc && opc.sinMarca),
   intervieneEn: (opc && opc.intervieneEn) || [],
 }));
 
@@ -257,3 +265,37 @@ export const EXPANSIONES = {
   5: { nombre: 'Mists of Pandaria', cliente: '5.4.8' },
   7: { nombre: 'Legion', cliente: '7.3.5' },
 };
+
+// La banda del momento en cada versión: lo que abre la portada, la carrera y los rankings.
+export const ACTUAL = { 3: ['icc', 'rs'], 2: ['swp'], 4: ['ds'], 5: ['soo'], 7: ['antorus'] };
+export const NOMBRE_BANDA = { ...B, antorus: INSTANCIAS[1712], tos: INSTANCIAS[1676], nighthold: INSTANCIAS[1530], tov: INSTANCIAS[1648], en: INSTANCIAS[1520] };
+// Todas las bandas de cada versión, de la más nueva a la más vieja.
+export const BANDAS = { 2: ['swp', 'bt', 'hyjal', 'tk', 'ssc', 'za', 'mag', 'gruul', 'kara'], 3: ['icc', 'rs', 'toc', 'ony', 'uld', 'eoe', 'os', 'naxx', 'voa'],
+  4: ['ds', 'fl', 'bwd', 'bot', 'tfw', 'bh'], 5: ['soo', 'tot', 'toes', 'hof', 'msv'], 7: ['antorus', 'tos', 'nighthold', 'tov', 'en'] };
+// en 3.3.5 solo estas tienen dificultad heroica; las demás, normal de 10 y de 25
+export const CON_HEROICO = new Set(['icc', 'rs', 'toc']);
+// la banda pedida en la dirección o, si no, las del momento: { clave, claves, bandas, ranking }
+export function elegirBanda(exp, pedida) {
+  const clave = (BANDAS[exp] || []).includes(pedida) ? pedida : '', claves = clave ? [clave] : ACTUAL[exp] || [];
+  return { clave, claves, bandas: claves.map(k => NOMBRE_BANDA[k]), ranking: clave ? NOMBRE_BANDA[clave] : 'actual' };
+}
+export const claveBanda = (nombre) => Object.keys(NOMBRE_BANDA).find(k => NOMBRE_BANDA[k] === nombre) || '';
+export const bandasActuales = (exp) => (ACTUAL[exp] || []).map(k => NOMBRE_BANDA[k]);
+const ES = {
+  'icc-marrowgar': 'Lord Tuétano', 'icc-deathwhisper': 'Lady Susurramuerte', 'icc-saurfang': 'Libramorte Colmillosauro', 'icc-festergut': 'Panzachancro',
+  'icc-rotface': 'Carapútrea', 'icc-putricide': 'Profesor Putricidio', 'icc-council': 'Príncipes de Sangre', 'icc-lanathel': "Reina Lana'thel",
+  'icc-valithria': 'Valithria Caminasueños', 'icc-lichking': 'El Rey Exánime', 'rs-baltharus': 'Baltharus', 'rs-saviana': 'Saviana Furia Ardiente',
+  'icc-gunship': 'Batalla naval', 'toc-beasts': 'Bestias de Rasganorte', 'toc-champions': 'Campeones de facción', 'toc-twins': "Gemelas Val'kyr",
+  'uld-leviathan': 'Leviatán de llamas', 'uld-ignis': 'Ignis', 'uld-razorscale': 'Tajoescama', 'uld-xt002': 'Desarmador XA-002', 'uld-assembly': 'La Asamblea de Hierro',
+  'uld-algalon': 'Algalon el Observador', 'naxx-faerlina': 'Gran Viuda Faerlina', 'naxx-noth': 'Noth el Pesteador', 'naxx-heigan': 'Heigan el Impuro', 'naxx-razuvious': 'Instructor Razuvious',
+  'naxx-gothik': 'Gothik el Cosechador', 'naxx-horsemen': 'Los Cuatro Jinetes', 'naxx-patchwerk': 'Remendejo',
+  'voa-archavon': 'Archavon', 'voa-emalon': 'Emalon', 'voa-koralon': 'Koralon', 'voa-toravon': 'Toravon',
+};
+export const nombreJefe = (clave, delLog) => ES[clave] || delLog || (ENCUENTRO[clave] || {}).nombre || clave;
+// jefes de unas bandas, en su orden; «vistos» son los que traen las filas (en 7.3.5 la lista sale de los registros)
+export function jefesDe(exp, bandas, vistos = []) {
+  const l = ENCUENTROS.filter(e => e.exp === +exp && bandas.includes(e.banda)).map(e => ({ clave: e.clave, banda: e.banda, nombre: nombreJefe(e.clave) }));
+  l.sort((a, b) => bandas.indexOf(a.banda) - bandas.indexOf(b.banda));
+  for (const v of vistos) if (!l.some(e => e.clave === v.clave)) l.push({ clave: v.clave, banda: v.banda, nombre: nombreJefe(v.clave, v.encuentro) });
+  return l;
+}

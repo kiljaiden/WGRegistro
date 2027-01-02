@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Crea los zips de WG Registro en dist/: la web, el addon para cada versión del juego y la fuente completa.
+"""Crea los zips de WargamesLogs en dist/: la web, el addon para cada versión del juego y la fuente completa.
 Uso: python3 herramientas/empaquetar.py"""
 import shutil, zipfile, pathlib
-VERSION = "1.1.0"
+VERSION = "1.6.0"  # la web
+ADDON = "1.4.0"
 raiz = pathlib.Path(__file__).resolve().parent.parent
 dist = raiz / "dist"; dist.mkdir(exist_ok=True)
 CLIENTES = {"2.4.3": 20400, "3.3.5": 30300, "4.3.4": 40300, "5.4.8": 50400, "7.3.5": 70300}
@@ -16,16 +17,20 @@ def zip_dir(destino, carpeta, prefijo, excluir=()):
             z.write(p, f"{prefijo}/{rel.as_posix()}")
 
 toc = (raiz / "addon/WGRegistro/WGRegistro.toc").read_text(encoding="utf-8")
-lua = (raiz / "addon/WGRegistro/WGRegistro.lua").read_bytes()
+lua = ["Letra.lua", "Jefes.lua", "WGRegistro.lua", "Tiempos.lua", "LICENCIA.txt"]
 for cliente, interfaz in CLIENTES.items():
-    with zipfile.ZipFile(dist / f"WGRegistro-addon-{VERSION}-{cliente}.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("WGRegistro/WGRegistro.toc", toc.replace("## Interface: 30300", f"## Interface: {interfaz}"))
-        z.writestr("WGRegistro/WGRegistro.lua", lua)
-        z.write(raiz / "addon/WGRegistro/LICENCIA.txt", "WGRegistro/LICENCIA.txt")
+    with zipfile.ZipFile(dist / f"WGRegistro-addon-{ADDON}-{cliente}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        # Letra.lua usa funciones que 2.4.3 no tiene
+        fuera = ["Letra.lua"] if cliente == "2.4.3" else []
+        t = toc.replace("## Interface: 30300", f"## Interface: {interfaz}")
+        for f in fuera: t = t.replace(f + "\n", "")
+        z.writestr("WGRegistro/WGRegistro.toc", t)
+        for f in lua:
+            if f not in fuera: z.write(raiz / "addon/WGRegistro" / f, f"WGRegistro/{f}")
 # las descargas de la web: el mismo zip, con nombre fijo para que el enlace no cambie
 descargas = raiz / "web/descargas"; descargas.mkdir(exist_ok=True)
 for cliente in CLIENTES:
-    shutil.copyfile(dist / f"WGRegistro-addon-{VERSION}-{cliente}.zip", descargas / f"WGRegistro-{cliente}.zip")
+    shutil.copyfile(dist / f"WGRegistro-addon-{ADDON}-{cliente}.zip", descargas / f"WGRegistro-{cliente}.zip")
 zip_dir(dist / f"WGRegistro-web-{VERSION}.zip", raiz / "web", "wg-registro-web")
 zip_dir(dist / f"WGRegistro-fuente-{VERSION}.zip", raiz, "wg-registro", excluir=("dist", "node_modules"))
 for f in sorted(dist.iterdir()):

@@ -1,4 +1,4 @@
-// WG Registro - comprueba en Discord que quien entró es miembro del servidor de Comunidad Wargames.
+// WargamesLogs - comprueba en Discord que quien entró es miembro del servidor de Comunidad Wargames.
 // La web manda el permiso temporal que da Discord al entrar; aquí se pregunta a Discord y se apunta el resultado.
 // Las reglas de la base de datos solo dejan subir a quien esté apuntado (public.miembros), así que no se puede saltar desde la web.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';

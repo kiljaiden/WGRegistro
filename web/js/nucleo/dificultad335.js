@@ -1,4 +1,4 @@
-// WG Registro - dificultad de cada hechizo de jefe en 3.3.5. Generado con herramientas/generar-dificultad.cjs; no editar a mano.
+// WargamesLogs - dificultad de cada hechizo de jefe en 3.3.5. Generado con herramientas/generar-dificultad.cjs; no editar a mano.
 // Los registros de 3.3.5 no dicen la dificultad, pero cada una usa números de hechizo distintos.
 const G = [
   '115x 22z 98s 21g 2 2 1d 5 3u 2 12 o i 1 1 1 6 g 4 4 1 7 1 2 1 1 1 1 2 1 2 1 1 6 1 q 1 1 2 4 4 2 6 1 1 3 2 2 x 3 7 1 m 1 5 2 g 5 9 6 5 3 3 1 8 4 2 2 p 1 1 5 2 1 2 1 5 1 1 1 2 6 2 1 8 7 1 4 1 1 4 3 2 3 1 1 1 1 2 m 1 10 1 f 4 2 t 9 5 a 6 5 1 5 1b 4 a 1 1 2 1 1 n j 39 1 n 9 4 1 46 6 1y b o 2 n 1 3 1 5 15 7 2 1 1 2 i 1 cb 6t 4x q wz 1 2 22 i o 9 12 d 2 2 w 19 2 2 1a 1 z 2b 2q 3n 9 2 2 n 6 1z a 9 j 18 c 6n 13 4 y 1 1h 3e 1 8 5 1f 3 16 a z b 10 2 1h 13 q b 2 u 16 7 3 5 1l 11 e c o 3 5 z 13 1 8 7 2d 3d t i e 9 1 1 36 c f q 1 2p 1o h 2 2d i u 1f 8 3 23 6 19 2 2k 1 d 29 a 6 1y 8 s 4 1 4 v 2 2 29 5 o 16 3 69 1u 9 2 2c 1t 1m 1t x 29 9m 2g 26 59 cr 67 2x i 1s 5 1g x 4 it',

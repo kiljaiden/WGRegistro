@@ -225,6 +225,43 @@ prueba('la Marca del cazador antes del combate no arranca el reloj', () => {
   const r = l.fin();
   assert.equal(r.peleas.length, 1); assert.equal(r.peleas[0].duracion, 20000);
 });
+// ---- Batalla naval y Campeones de facción: nadie que se llame jefe muere o no se sabe cuáles saldrán
+const naval = (caen, trasTocar) => {
+  const l = crearLector({ anio: 2026 }), M = '0xF13000915F000001', R = '0xF1300092A4000001', C = '0xF150008FE7000001';
+  const h = (s) => `12/8 21:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.000  `, fin = ',0x1,900,0,1,0,0,0,nil,nil,nil';
+  for (let s = 0; s < 150; s++) {
+    if (s % 5 === 0) l.linea(h(s) + `SPELL_DAMAGE,0xF130009072000001,"Soldado mortero",0xa48,${M},"Martillo de Orgrim",0xa18,70383,"Brea ardiente"${fin}`);
+    if (s >= 20 && s <= 140 && s % 8 === 4) l.linea(h(s) + `SPELL_DAMAGE,${C},"Cañón de nave de guerra de la Horda",0x1114,${R},"El Rompecielos",0xa18,70173,"Disparo de cañón"${fin}`);
+    l.linea(h(s) + `SPELL_DAMAGE,${pjG(s % 10)},"Pj${s % 10}",0x514,0xF130009072000001,"Soldado mortero",0xa48,42842,"Descarga de Escarcha",0x10,5000,0,16,0,0,0,nil,nil,nil`);
+  }
+  for (let i = 0; i < caen; i++) l.linea(h(151) + `UNIT_DIED,0x0000000000000000,nil,0x80000000,${pjG(i)},"Pj${i}",0x514`);
+  // la banda sigue pegando a otros enemigos: no alarga la pelea
+  for (let s = 152; s < 200; s += 2) l.linea(h(s) + `SPELL_DAMAGE,${pjG(9)},"Pj9",0x514,0xF130009072000002,"Otro",0xa48,42842,"Descarga de Escarcha",0x10,5000,0,16,0,0,0,nil,nil,nil`);
+  return l.fin().peleas;
+};
+prueba('la Batalla naval va del primer al último cañonazo y cuenta como ganada', () => {
+  const r = naval(1); assert.equal(r.length, 1);
+  assert.deepEqual([r[0].clave, r[0].nombre, r[0].resultado, r[0].duracion, r[0].estimado, r[0].banda], ['icc-gunship', 'Batalla naval', 'muerte', 120000, true, 'Ciudadela de la Corona de Hielo']);
+});
+prueba('si la nave de la banda explota, es un wipe', () => assert.deepEqual(naval(10).map(p => [p.clave, p.resultado]), [['icc-gunship', 'wipe']]));
+const { construirFilas } = await import('../web/js/nucleo/filas.js'), filasNave = await construirFilas({ exp: 3, peleas: naval(1) }, { id: 'x' }, () => 50, new Set());
+prueba('la Batalla naval cuenta como jefe muerto, sin entrar en los rankings de daño', () => { assert.equal(filasNave.peleas[0].resultado, 'muerte'); assert.ok(filasNave.parses.length === 10 && filasNave.parses.every(x => x.metrica === null && x.percentil === null && x.nota > 0)); });
+prueba('los Campeones de facción acaban cuando caen todos los que salieron', () => {
+  const ids = [34461, 34465, 34467, 34468, 34469, 34470, 34472], g = guion();
+  for (let s = 0; s < 60; s++) g.pega(s, ids[s % ids.length], 'Campeón ' + s % ids.length);
+  ids.slice(0, 6).forEach((n, i) => g.muere(60 + i, n, 'Campeón ' + i)); g.pega(70, ids[6], 'Campeón 6'); g.muere(80, ids[6], 'Campeón 6');
+  const r = g.fin().peleas; assert.deepEqual(r.map(p => [p.clave, p.nombre, p.resultado, p.duracion]), [['toc-champions', 'Campeones de facción', 'muerte', 80000]]);
+});
+prueba('deduce la raza por las habilidades raciales, y el addon pone el sexo', () => {
+  const lineas = readFileSync(join(raiz, 'ejemplos/WoWCombatLog-ejemplo.txt'), 'utf8').split('\n'), i = lineas.findIndex(x => /SPELL_DAMAGE,0x[0-9A-F]+,"Navaja"/.test(x)), k = lineas.findIndex(x => /SPELL_DAMAGE,0x[0-9A-F]+,"Brontar"/.test(x));
+  const racial = (x, id, n) => x.replace(/SPELL_DAMAGE,(.*?),(".*?"),(0x\w+),.*$/s, `SPELL_CAST_SUCCESS,$1,$2,$3,0x0000000000000000,nil,0x80000000,${id},"${n}",0x1`);
+  lineas.splice(i, 0, racial(lineas[i], 20572, 'Furia sangrienta')); lineas.splice(k + (k > i), 0, racial(lineas[k + (k > i)], 20549, 'Pisotón de guerra'));
+  const lee = (addon) => { const l = crearLector({ anio: 2026 }); lineas.forEach(x => l.linea(x)); if (addon) l.aplicarAddon(addon); return l.fin(); };
+  const de = (x, n) => x.peleas[0].jugadores.find(f => f.nombre === n).raza, a = lee(), b = lee({ jugadores: [{ nombre: 'Navaja', raza: 'orc', sexo: 'f' }, { nombre: 'Brontar', raza: 'human', sexo: 'm' }, { nombre: 'Lumina', raza: 'draenei', sexo: 'f' }, { nombre: 'Osiris', raza: '<b>', sexo: 'f' }] });
+  assert.deepEqual(['Navaja', 'Brontar', 'Lumina'].map(n => de(a, n)), ['orc', 'tauren', null]);
+  assert.deepEqual(['Navaja', 'Brontar', 'Lumina', 'Osiris'].map(n => de(b, n)), ['orc-f', 'tauren', 'draenei-f', null]); // si no cuadran, manda lo que se vio esa noche
+  assert.equal(a.jugadores.find(x => x.nombre === 'Navaja').raza, 'orc');
+});
 prueba('separa las noches de un mismo archivo', () => {
   const g = guion();
   const pelea = () => { for (let s = 0; s < 40; s += 2) g.pega(s, 36612, 'Lord Tuétano'); g.caen(40); };

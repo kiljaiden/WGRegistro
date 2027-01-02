@@ -1,4 +1,4 @@
-// WG Registro - clases, especializaciones y detección por hechizos.
+// WargamesLogs - clases, especializaciones y detección por hechizos.
 // Los logs de 2.4.3 a 5.4.8 no dicen la clase: se deduce por los hechizos que usa cada jugador.
 // IDs de rango máximo de cada expansión y el ID base (que usan 4.x+ y el rango 1 de 2.4.3).
 // En 7.3.5 COMBATANT_INFO trae la especialización exacta.
@@ -9,13 +9,13 @@ export const CLASES = {
   HUNTER: { nombre: 'Cazador', color: '#ABD473', specs: { bm: 'Bestias', mm: 'Puntería', sv: 'Supervivencia' } },
   ROGUE: { nombre: 'Pícaro', color: '#FFF569', specs: { assa: 'Asesinato', combat: 'Combate', sub: 'Sutileza' } },
   PRIEST: { nombre: 'Sacerdote', color: '#FFFFFF', specs: { disc: 'Disciplina', holy: 'Sagrado', shadow: 'Sombra' } },
-  DEATHKNIGHT: { nombre: 'Caballero de la Muerte', color: '#C41F3B', specs: { blood: 'Sangre', frost: 'Escarcha', unholy: 'Profano' } },
-  SHAMAN: { nombre: 'Chamán', color: '#0070DE', specs: { ele: 'Elemental', enh: 'Mejora', resto: 'Restauración' } },
+  DEATHKNIGHT: { nombre: 'Caballero de la Muerte', color: '#E0405A', specs: { blood: 'Sangre', frost: 'Escarcha', unholy: 'Profano' } },
+  SHAMAN: { nombre: 'Chamán', color: '#3A93F2', specs: { ele: 'Elemental', enh: 'Mejora', resto: 'Restauración' } },
   MAGE: { nombre: 'Mago', color: '#69CCF0', specs: { arcane: 'Arcano', fire: 'Fuego', frost: 'Escarcha' } },
   WARLOCK: { nombre: 'Brujo', color: '#9482C9', specs: { affli: 'Aflicción', demo: 'Demonología', destro: 'Destrucción' } },
   DRUID: { nombre: 'Druida', color: '#FF7D0A', specs: { balance: 'Equilibrio', feral: 'Feral', guardian: 'Guardián', resto: 'Restauración' } },
   MONK: { nombre: 'Monje', color: '#00FF96', specs: { brew: 'Maestro cervecero', mw: 'Tejedor de niebla', ww: 'Viajero del viento' } },
-  DEMONHUNTER: { nombre: 'Cazador de demonios', color: '#A330C9', specs: { havoc: 'Devastación', veng: 'Venganza' } },
+  DEMONHUNTER: { nombre: 'Cazador de demonios', color: '#BE5FE0', specs: { havoc: 'Devastación', veng: 'Venganza' } },
 };
 
 export const ROL_SPEC = {

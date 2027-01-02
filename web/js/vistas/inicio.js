@@ -1,27 +1,31 @@
-// Inicio: subir el WoWCombatLog.txt
-import { $, esc, num, tiempo, fecha, avisar, leerLua } from '../util.js';
+// Subir: el WoWCombatLog.txt, el registro en vivo y los datos de RaiderPoints y Campañas de Guerra
+import { $, esc, num, tiempo, fecha, avisar, leerLua, param, iconoJefe, fondoBanda } from '../util.js';
 import { EXPANSIONES } from '../nucleo/jefes.js';
 import { separarNoches } from '../nucleo/lector.js';
-import { yaSubido } from '../almacen.js';
-import { NOVEDADES } from './acerca.js';
+import { yaSubido, estaEnVivo } from '../almacen.js';
+import * as vivo from '../vivo.js';
+import { escudo } from './mapa.js';
+import { VISIBILIDAD } from './informe.js';
+import { leerAddons, ARCHIVOS } from '../nucleo/addons.js';
 
 export async function render(app, _p, ctx) {
-  const ultimos = await ctx.db.listarInformes({ limite: 6 }).catch(() => []);
-  const { usuario, miembro } = await ctx.db.sesion();
+  const { usuario, miembro } = await ctx.db.sesion(), con = param('con') === 'addons';
   app.innerHTML = `
-  <section class="heroe">
-    <img src="img/logo.png" alt="Logo Wargames">
-    <div>
-      <h1>Sube tu WoWCombatLog y mira cómo te fue</h1>
-      <p>WG Registro lee tu log en tu propio navegador, encuentra cada jefe y cada intento, y te muestra daño, sanación,
-      muertes explicadas, gráficas y tu <b>Nota WG</b>. Después lo guarda en la base de datos para los rankings de tu reino y tu guild.</p>
-    </div>
-  </section>
+  <div class="titulo-pag"><h1>Subir registro</h1></div>
+  <nav class="pestanas"><a href="#/subir" class="${con ? '' : 'activo'}">Registro de combate</a><a href="#/subir?con=addons" class="${con ? 'activo' : ''}">RaiderPoints y Campañas de Guerra</a></nav>
   ${miembro ? '' : `<div class="panel" style="text-align:center"><h2>Subir registros es exclusivo de ${esc(ctx.config.comunidad)}</h2>
     <p>Los informes y los rankings los puede ver cualquiera. Para subir los tuyos tienes que estar en nuestro Discord.</p>
     <p>${usuario ? '' : '<button class="btn prim" id="entrar-inicio">Entrar con Discord</button> '}<a class="btn" href="${esc(ctx.config.invitacion)}" target="_blank" rel="noopener">Unirme al Discord</a></p>
     <p class="vacio">De tu cuenta solo miramos tu nombre, tu correo y si estás en nuestro servidor.</p></div>`}
-  <div class="panel" ${miembro ? '' : 'hidden'}>
+  <div class="panel" id="caja-addons" ${miembro && con ? '' : 'hidden'}>
+    <h2>Tus puntos y tu campaña</h2>
+    <p>Elige la carpeta <code>WTF</code> de tu WoW y la web busca sola los archivos <code>RaiderPoints.lua</code> y <code>CampanasDeGuerra.lua</code> de todas tus cuentas. Cierra antes el juego: los escribe al salir.</p>
+    <p class="juntas"><button class="btn prim" id="ad-carpeta">Elegir la carpeta WTF</button><button class="btn" id="ad-archivos">Elegir archivos sueltos</button></p>
+    <p class="vacio">El navegador preguntará si quieres «subir» toda la carpeta. Solo se abren esos dos archivos, en tu PC, y se envían los datos de juego de los personajes: nunca el nombre de tus cuentas ni tus ajustes.</p>
+    <input type="file" id="ad-c" webkitdirectory hidden><input type="file" id="ad-a" accept=".lua" multiple hidden>
+    <div id="ad-vista"></div>
+  </div>
+  <div class="panel" ${miembro && !con ? '' : 'hidden'}>
     <div class="zona" id="zona" tabindex="0" role="button" aria-label="Elegir WoWCombatLog.txt">
       <div class="grande">Arrastra aquí tu <b>WoWCombatLog.txt</b> o haz clic para elegirlo</div>
       <div class="peque">Está en la carpeta <code>Logs</code> de tu WoW. Escribe <code>/combatlog</code> en el juego antes de la banda para que se grabe.</div>
@@ -39,7 +43,8 @@ export async function render(app, _p, ctx) {
       <div class="campo"><label for="dif">Dificultad (si el log no la trae)</label><select id="dif">
         <option value="">Normal</option><option>Heroico</option>
       </select></div>
-      <div class="campo"><label for="addon">Archivo del addon WG Registro (opcional)</label><input type="file" id="addon" accept=".lua"></div>
+      <div class="campo"><label for="visi">Quién puede verlo</label><select id="visi">${Object.entries(VISIBILIDAD).map(([k, [t, d]]) => `<option value="${k}" title="${d}" ${k === localStorage.getItem('wg-visi') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="campo"><label for="addon">Archivo del addon WargamesLogs (opcional)</label><input type="file" id="addon" accept=".lua"></div>
     </div>
     <div id="estado" hidden>
       <div class="progreso"><div id="barra"></div></div>
@@ -47,8 +52,15 @@ export async function render(app, _p, ctx) {
     </div>
     <div id="vista-previa"></div>
   </div>
-  <h2 id="como">Cómo sacar tu WoWCombatLog</h2>
-  <div class="panel">
+  <div class="panel" id="caja-vivo" ${miembro && !con ? '' : 'hidden'}>
+    <h3>Registro en vivo</h3>
+    <p>Deja esta página abierta mientras juegas: cada pelea se guarda en cuanto termina y tu banda la ve en el informe sin esperar al final de la noche.
+      Se usan el título, la guild, el reino y los demás datos de arriba.</p>
+    ${vivo.sePuede() ? `<p class="juntas"><button class="btn prim" id="empezar-vivo" ${vivo.activo() ? 'disabled' : ''}>Elegir el registro y empezar</button>
+      <label><input type="checkbox" id="vivo-entero" checked> Incluir lo que ya esté grabado de esta noche</label></p>` : '<p class="vacio">Tu navegador no puede leer un archivo mientras crece. Ábrelo en un PC con Chrome, Edge u Opera.</p>'}
+  </div>
+  <h2 id="como" ${con ? 'hidden' : ''}>Cómo sacar tu WoWCombatLog</h2>
+  <div class="panel" ${con ? 'hidden' : ''}>
     <h3>Con el addon (recomendado)</h3>
     <ol>
       <li><a class="btn prim peq" href="descargas/WGRegistro-3.3.5.zip" download>Descargar para 3.3.5</a>
@@ -56,20 +68,22 @@ export async function render(app, _p, ctx) {
       <li>Descomprime el zip en <code>Interface\\AddOns</code>, dentro de la carpeta de tu WoW, y entra al juego.</li>
       <li>Ve a tu banda: el addon empieza a grabar solo al entrar. Con <code>/wgr</code> ves si está grabando.</li>
       <li>Al terminar, <b>cierra el juego</b> y sube aquí <code>Logs\\WoWCombatLog.txt</code>.</li>
-      <li>Opcional: en «Archivo del addon» elige <code>WTF\\Account\\TU_CUENTA\\SavedVariables\\WGRegistro.lua</code>. Así salen la especialización y la dificultad reales.</li>
+      <li>Opcional: en «Archivo del addon» elige <code>WTF\\Account\\TU_CUENTA\\SavedVariables\\WGRegistro.lua</code>. Así salen la especialización, la raza y la dificultad reales.</li>
     </ol>
     <h3>Sin el addon</h3>
     <p>Escribe <code>/combatlog</code> en el chat antes de la banda y otra vez al terminar. El archivo queda en el mismo sitio: <code>Logs\\WoWCombatLog.txt</code>.</p>
-  </div>
-  <h2>Lo nuevo de WG Registro</h2>
-  <div class="rejilla r3" style="margin-bottom:22px">
-    ${NOVEDADES.slice(0, 6).map(n => `<div class="tarjeta novedad"><div class="ico">${n.ico}</div><div><b>${esc(n.t)}</b><p>${esc(n.d)}</p></div></div>`).join('')}
-  </div>
-  <p><a href="#/acerca">Ver todas las novedades →</a></p>
-  <h2>Últimos informes</h2>
-  <div class="panel">${ultimos.length ? ultimos.map(filaInforme).join('') : '<p class="vacio">Todavía no hay informes. ¡Sube el primero!</p>'}</div>`;
+  </div>`;
+  for (const [b, i] of [['#ad-carpeta', '#ad-c'], ['#ad-archivos', '#ad-a']]) { $(b).onclick = () => $(i).click(); $(i).onchange = () => verAddons([...$(i).files], ctx); }
 
   if ($('#entrar-inicio')) $('#entrar-inicio').onclick = () => ctx.pedirEntrada();
+  if ($('#empezar-vivo')) $('#empezar-vivo').onclick = async () => {
+    recordar();
+    try {
+      await vivo.empezar(ctx, { titulo: $('#titulo').value.trim(), guild: $('#guild').value.trim(), reino: $('#reino').value.trim(), visibilidad: $('#visi').value },
+        { entero: $('#vivo-entero').checked, exp: $('#exp').value, dificultad: $('#dif').value || null });
+      if (vivo.activo()) $('#empezar-vivo').disabled = true;
+    } catch (e) { if (e.name !== 'AbortError') avisar('No se pudo abrir el archivo: ' + (e.message || e), 'error'); }
+  };
   const zona = $('#zona'), input = $('#archivo');
   zona.onclick = () => input.click();
   zona.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') input.click(); };
@@ -88,14 +102,38 @@ export async function render(app, _p, ctx) {
   };
 }
 
+async function verAddons(archivos, ctx) {
+  const caja = $('#ad-vista'), l = archivos.filter(f => ARCHIVOS.test(f.name) && f.size < 30e6);
+  if (!l.length) { caja.innerHTML = '<div class="causa"><b>Ahí no hay archivos de RaiderPoints ni de Campañas de Guerra.</b><br>Están en <code>WTF\\Account\\TU_CUENTA\\SavedVariables</code>.</div>'; return; }
+  caja.innerHTML = `<p class="cargando">Leyendo ${l.length} archivos…</p>`;
+  const d = leerAddons(await Promise.all(l.map(async f => ({ nombre: f.name, texto: await f.text(), modificado: f.lastModified }))), localStorage.getItem('wg-reino') || ctx.config.reinoPorDefecto || '');
+  const { rp, cdg, hojas } = d.vista, n = rp.length + cdg.length + hojas.length, de = (e) => rp.filter(x => x.estado === e).length;
+  caja.innerHTML = `${d.fallos.length ? `<p class="vacio">No se pudieron leer ${d.fallos.length} archivos.</p>` : ''}
+    ${n ? `<div class="rejilla r3" style="margin:14px 0"><div class="tarjeta"><div class="t">RaiderPoints</div><div class="v">${num(rp.length)}</div><div class="s">${de('ok')} verificados, ${de('sin_verificar')} sin verificar${de('alterado') ? `, ${de('alterado')} alterados` : ''}</div></div>
+      <div class="tarjeta"><div class="t">Campañas de Guerra</div><div class="v">${num(cdg.length)}</div><div class="s">fichas de jugador por mes</div></div><div class="tarjeta"><div class="t">Hojas de servicio</div><div class="v">${num(hojas.length)}</div><div class="s">de tus personajes</div></div></div>
+      <p><button class="btn prim" id="ad-guardar">${ctx.db.tipo === 'local' ? 'Guardar en este navegador' : 'Subir a la página'}</button></p>` : '<p class="vacio">Los archivos no tienen puntos todavía.</p>'}`;
+  if (n) $('#ad-guardar').onclick = async (e) => {
+    const b = e.target; b.disabled = true; b.textContent = 'Guardando…';
+    try { const r = await ctx.db.subirAddons(d); avisar(r.rp + r.cdg + r.hojas ? `Guardado: ${r.rp} de RaiderPoints y ${r.cdg + r.hojas} de Campañas` : 'Ya estaba todo al día', 'ok'); location.hash = rp.length ? '#/raiderpoints' : '#/campanas'; }
+    catch (x) { avisar('No se pudo guardar: ' + (x.message || x), 'error'); b.disabled = false; b.textContent = 'Reintentar'; }
+  };
+}
+
+function recordar() {
+  localStorage.setItem('wg-guild', $('#guild').value.trim());
+  localStorage.setItem('wg-reino', $('#reino').value.trim());
+  localStorage.setItem('wg-visi', $('#visi').value);
+}
+
 export function filaInforme(r) {
-  return `<a class="pelea-fila" href="#/informe/${encodeURIComponent(r.id)}">
-    <span><span class="nom">${esc(r.titulo || 'Banda')}</span> <span class="chip">${esc(r.guild || 'Sin guild')}</span> <span class="chip">${esc(r.reino || '')}</span></span>
-    <span class="chip">${esc((EXPANSIONES[r.exp] || {}).cliente || '')}</span>
-    <span>${num(r.muertes_n)} jefes</span>
-    <span>${num(r.peleas_n)} intentos</span>
-    <span class="vacio">${fecha(Date.parse(r.fecha_log))}</span>
-  </a>`;
+  const js = r.jefes || [], bandas = [...new Set(js.map(x => x.banda))], modos = [...new Set(js.map(x => `${x.tam} ${x.dificultad}`))], clave = js.length ? js[0].clave.split('-')[0] : '';
+  const caras = [...new Map([...js].sort((a, b) => a.muerto - b.muerto).map(x => [x.clave, x])).values()].sort((a, b) => js.findIndex(x => x.clave === a.clave) - js.findIndex(x => x.clave === b.clave));
+  return `<a class="reg" href="#/informe/${encodeURIComponent(r.id)}"><span class="reg-f">${fondoBanda([clave])}</span>${escudo(r.guild || '?', '')}
+    <span class="reg-t"><b>${esc(r.titulo || 'Banda')}</b>${estaEnVivo(r) ? ' <span class="chip vivo"><span class="punto"></span> En vivo</span>' : ''}${r.visibilidad && r.visibilidad !== 'publico' ? ` <span class="chip oro">${(VISIBILIDAD[r.visibilidad] || [''])[0]}</span>` : ''}
+      <small>${esc(r.guild || 'Sin guild')} · ${esc(r.reino || '')}${r.exp !== 3 ? ' · ' + esc((EXPANSIONES[r.exp] || {}).cliente || '') : ''}</small></span>
+    <span class="reg-j">${caras.slice(0, 15).map(x => `<span class="${x.muerto ? '' : 'sin'}" title="${esc(x.encuentro)}: ${x.muerto ? 'muerto' : 'sigue vivo'}">${iconoJefe(x.clave, x.encuentro, 28)}</span>`).join('')}${caras.length > 15 ? `<small>y ${caras.length - 15} más</small>` : ''}</span>
+    <span class="reg-n"><b>${num(caras.length ? caras.filter(x => x.muerto).length : r.muertes_n)} ${(caras.length ? caras.filter(x => x.muerto).length : r.muertes_n) === 1 ? 'jefe' : 'jefes'}</b><small>${num(r.peleas_n)} ${r.peleas_n === 1 ? 'intento' : 'intentos'}</small></span>
+    <span class="reg-d"><b>${esc(modos.slice(0, 2).join(', ') || bandas[0] || '')}</b><small>${fecha(Date.parse(r.fecha_log))}</small></span></a>`;
 }
 
 async function leerAddon() {
@@ -104,7 +142,7 @@ async function leerAddon() {
   try {
     const lua = leerLua(await f.text());
     const db = lua.WGRegistroDB || lua.WGRegistro || null;
-    if (!db) { avisar('El archivo del addon no tiene datos de WG Registro.', 'error'); return null; }
+    if (!db) { avisar('El archivo del addon no tiene datos de WargamesLogs.', 'error'); return null; }
     const jugadores = Object.values(db.jugadores || {});
     const pulls = Object.values(db.pulls || {});
     return { jugadores, pulls };
@@ -121,8 +159,7 @@ async function procesar(archivo, ctx) {
   texto.textContent = `Leyendo ${archivo.name} (${(archivo.size / 1048576).toFixed(1)} MB)…`;
   const addon = await leerAddon();
   const opciones = { exp: $('#exp').value, dificultad: $('#dif').value || null };
-  localStorage.setItem('wg-guild', $('#guild').value.trim());
-  localStorage.setItem('wg-reino', $('#reino').value.trim());
+  recordar();
   const t0 = performance.now();
   const w = new Worker(new URL('../lectorWorker.js', import.meta.url), { type: 'module' });
   w.onmessage = (e) => {
@@ -210,7 +247,7 @@ function vistaPrevia(inf, ctx) {
         const previo = n.guardado ? null : await yaSubido(ctx.db, n, guild);
         if (n.guardado) { hechos++; continue; }
         if (previo && !confirm(`Tu guild ya tiene un informe del ${fecha(n.inicio)} («${previo.titulo || 'Banda'}»). Si lo guardas otra vez, esa noche contará doble. ¿Guardarlo de todos modos?`)) { repetidos++; continue; }
-        const meta = { titulo: (titulo && l.length > 1 ? `${titulo} · ${fecha(n.inicio, false)}` : titulo) || nombreAuto(n), guild, reino };
+        const meta = { titulo: (titulo && l.length > 1 ? `${titulo} · ${fecha(n.inicio, false)}` : titulo) || nombreAuto(n), guild, reino, visibilidad: $('#visi').value };
         id = await ctx.db.guardarInforme(n, meta);
         n.guardado = true; hechos++;
         ctx.cache.set(id, { meta: { ...meta, id, autor: (await ctx.db.sesion()).usuario.id }, informe: n });

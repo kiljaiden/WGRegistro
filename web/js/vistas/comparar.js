@@ -1,5 +1,5 @@
 // Comparador fantasma: tu curva contra la del mejor de tu especialización, segundo a segundo.
-import { $, esc, num, corto, pct, tiempo, nombreJugador, etiquetaSpec, param } from '../util.js';
+import { $, esc, num, corto, pct, tiempo, nombreJugador, etiquetaSpec, iconoHechizo, param } from '../util.js';
 import { grafLineas } from '../graficas.js';
 import { colorClase } from '../nucleo/clases.js';
 import { calcularNota } from '../nucleo/nota.js';
@@ -28,7 +28,7 @@ export async function render(app, _params, ctx) {
   else {
     // el mejor de la misma especialización, jefe, tamaño y dificultad
     const metrica = A.f.rol === 'sanador' ? 'hps' : 'dps';
-    const lista = await ctx.db.ranking({ clave: A.p.clave, tam: A.p.tam, dificultad: A.p.dificultad, clase: A.f.clase, spec: A.f.spec, metrica, limite: 20 }).catch(() => []);
+    const { filas: lista } = await ctx.db.ranking({ clave: A.p.clave, tam: A.p.tam, dificultad: A.p.dificultad, clase: A.f.clase, spec: A.f.spec, metrica, limite: 20 }).catch(() => ({ filas: [] }));
     const top = lista.find(x => !(x.personaje === A.f.nombre && x.informe_id === A.meta.id && String(x.pelea_id) === String(A.p.id)));
     if (top) {
       try { B = await cargarParse(ctx, `${top.informe_id}:${top.pelea_id}:${top.guid || top.personaje}`); origen = `n.º 1 de ${A.f.spec ? 'su especialización' : 'su clase'} en el ranking`; }
@@ -94,7 +94,7 @@ export async function render(app, _params, ctx) {
       ${filasH.map(({ a, b }) => {
         const va = (a?.total || 0) / durA, vb = (b?.total || 0) / durB;
         const d = va - vb;
-        return `<tr><td>${esc((a || b).nombre)}</td><td class="n">${corto(va)} <span class="vacio">${pct((a?.total || 0) / totA)}</span></td><td class="n">${corto(vb)} <span class="vacio">${pct((b?.total || 0) / totB)}</span></td><td class="n" style="color:${d >= 0 ? '#8be39a' : '#ff9a8a'}">${d >= 0 ? '+' : ''}${corto(d)}</td></tr>`;
+        return `<tr><td>${iconoHechizo((a || b).id)} ${esc((a || b).nombre)}</td><td class="n">${corto(va)} <span class="vacio">${pct((a?.total || 0) / totA)}</span></td><td class="n">${corto(vb)} <span class="vacio">${pct((b?.total || 0) / totB)}</span></td><td class="n" style="color:${d >= 0 ? '#8be39a' : '#ff9a8a'}">${d >= 0 ? '+' : ''}${corto(d)}</td></tr>`;
       }).join('')}
     </tbody></table></div></div>
   </div>`;

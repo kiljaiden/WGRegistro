@@ -1,4 +1,4 @@
-// WG Registro - Nota WG: una sola cifra (0-100) que mezcla rendimiento, actividad, supervivencia y utilidad.
+// WargamesLogs - Nota WG: una sola cifra (0-100) que mezcla rendimiento, actividad, supervivencia y utilidad.
 // No es solo el daño: premia estar siempre activo, no morir, esquivar mecánicas y ayudar a la banda.
 
 import { esEvitable } from './evitables.js';
