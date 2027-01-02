@@ -2,7 +2,7 @@
 """Crea los zips de WargamesLogs en dist/: la web, el addon para cada versión del juego y la fuente completa.
 Uso: python3 herramientas/empaquetar.py"""
 import shutil, zipfile, pathlib
-VERSION = "1.8.0"  # la web
+VERSION = "1.8.1"  # la web
 ADDON = "1.5.0"
 raiz = pathlib.Path(__file__).resolve().parent.parent
 dist = raiz / "dist"; dist.mkdir(exist_ok=True)

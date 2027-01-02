@@ -237,6 +237,7 @@ function vistaPrevia(inf, ctx, equipos = []) {
   prev.onchange = pintar;
   if ($('#todas')) $('#todas').onclick = () => { prev.querySelectorAll('[data-n]').forEach(x => { x.checked = true; }); pintar(); };
   pintar();
+  const auto = param('auto') === '1'; // abierta por Wargames Launcher: guarda sola todas las noches nuevas, si ya se sabe la guild
   btn.onclick = async () => {
     if (!(await ctx.db.sesion()).miembro) { avisar('Tu sesión caducó. Vuelve a entrar con Discord para guardar.', 'error'); return; }
     const l = elegidas(), guild = $('#guild').value.trim(), reino = $('#reino').value.trim(), titulo = $('#titulo').value.trim();
@@ -247,6 +248,7 @@ function vistaPrevia(inf, ctx, equipos = []) {
         btn.textContent = l.length > 1 ? `Guardando ${hechos + repetidos + 1} de ${l.length}…` : 'Guardando…';
         const previo = n.guardado ? null : await yaSubido(ctx.db, n, guild);
         if (n.guardado) { hechos++; continue; }
+        if (previo && auto) { repetidos++; id = id || previo.id; continue; }
         if (previo && !confirm(`Tu guild ya tiene un informe del ${fecha(n.inicio)} («${previo.titulo || 'Banda'}»). Si lo guardas otra vez, esa noche contará doble. ¿Guardarlo de todos modos?`)) { repetidos++; continue; }
         const meta = { titulo: (titulo && l.length > 1 ? `${titulo} · ${fecha(n.inicio, false)}` : titulo) || nombreAuto(n), guild, reino, visibilidad: $('#visi').value };
         id = await ctx.db.guardarInforme(n, meta);
@@ -263,6 +265,9 @@ function vistaPrevia(inf, ctx, equipos = []) {
       btn.disabled = false; btn.textContent = 'Reintentar';
     }
   };
+  if (!auto) return;
+  if (!$('#guild').value.trim()) { avisar('Escribe tu guild y pulsa Guardar. La próxima vez se subirá solo.'); $('#guild').focus(); return; }
+  prev.querySelectorAll('[data-n]').forEach(x => { x.checked = true; }); pintar(); btn.click();
 }
 
 function nombreAuto(inf) {

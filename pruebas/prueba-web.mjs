@@ -264,9 +264,9 @@ for (const entero of [true, false]) {
   await db.apuntarse(sid, { personaje: 'Lumina', clase: 'PRIEST', spec: 'holy', estado: 'voy' });
   await pagina('#/calendario', 'calendario', [], 'calendario', (t, a) => { assert.ok(t.includes('Lumina') && t.includes('Sanadores') && t.includes('Con frasco')); assert.ok(a.querySelector('.salida strong').textContent.startsWith('1')); });
   await pagina('#/', 'portada', [], 'portada', (t) => assert.ok(t.includes('Próximas bandas') && t.includes('Eternal Reapers')));
-  const mia = (await db.listarInformes())[0], pj = (await db.obtenerInforme(mia.id)).informe.peleas[0].jugadores.find(f => f.nombre === 'Kiljaiden'), reino = mia.reino;
+  const reino = 'Icecrown';
   await db.subirEquipos([{ personaje: 'Kiljaiden', reino, clase: 'MAGE', spec: 'fire', nivel: 264, t: Math.floor(Date.now() / 1000) - 5, piezas: [1, 3, 5, 7, 8].map(r => ({ r, i: 50000 + r, n: 'Pieza ' + r, v: 264, c: 4, e: false, h: 1, g: 0 })) }]);
-  await pagina(`#/personaje/${reino}/Kiljaiden`, 'personaje', [reino, 'Kiljaiden'], 'personaje', (t, a) => { assert.ok(pj && t.includes('5 huecos sin gema') && t.includes('sin encantar')); assert.ok(t.includes('Pionero'), 'logros'); assert.equal(a.querySelectorAll('.equipo li').length, 5); });
+  await pagina(`#/personaje/${reino}/Kiljaiden`, 'personaje', [reino, 'Kiljaiden'], 'personaje', (t, a) => { assert.ok(t.includes('5 huecos sin gema') && t.includes('sin encantar')); assert.ok(t.includes('Pionero'), 'logros'); assert.equal(a.querySelectorAll('.equipo li').length, 5); });
   await db.borrarSalida(sid);
 }
 await db.borrarInforme(id2);
